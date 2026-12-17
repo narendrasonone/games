@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f7f4f1">
-<title>Arcade</title>
+<meta name="theme-color" content="#0b0f1a">
+<title>AnAlaska Play</title>
 <script>try { const t = JSON.parse(localStorage.getItem("arcade.theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
-  :root{color-scheme:light;--bg:#f7f4f1;--fg:#242424;--sub:#5c5650;--card:#fff;--tint:#ebe7e3;--line:#dcd6d0;--accent:#1f5fd6;--shade:0 1px 4px rgba(40,30,20,.16)}
-  :root[data-theme=dark]{color-scheme:dark;--bg:#111522;--fg:#f3f5fb;--sub:#b3bad0;--card:#242b42;--tint:#1f2538;--line:#333c58;--accent:#2f6fe8;--shade:0 1px 4px rgba(0,0,0,.5)}
-  @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111522;--fg:#f3f5fb;--sub:#b3bad0;--card:#242b42;--tint:#1f2538;--line:#333c58;--accent:#2f6fe8;--shade:0 1px 4px rgba(0,0,0,.5)}}
+  :root{color-scheme:dark;--bg:#0b0f1a;--fg:#f3f6fc;--sub:#a9b3c9;--card:#161d2e;--tint:#1e2740;--line:#2b3654;--accent:#38c6ff;--on:#04121f;--glow:0 0 0 1px rgba(56,198,255,.35),0 0 18px rgba(56,198,255,.28);--shade:0 1px 0 rgba(255,255,255,.06) inset,0 2px 10px rgba(0,0,0,.55)}
+  :root[data-theme=light]{color-scheme:light;--bg:#f7f4f1;--fg:#242424;--sub:#5c5650;--card:#fff;--tint:#ebe7e3;--line:#dcd6d0;--accent:#1f5fd6;--on:#fff;--glow:none;--shade:0 1px 4px rgba(40,30,20,.16)}
+  :root:not([data-theme=light]) body{background:radial-gradient(900px 520px at 12% -8%,rgba(56,120,255,.20),transparent 65%),radial-gradient(700px 420px at 95% 0,rgba(56,198,255,.10),transparent 60%),var(--bg) fixed}
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   html{-webkit-text-size-adjust:100%}
@@ -22,14 +22,15 @@
   #page{max-width:1480px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:auto 1fr auto}
 
   header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 36px 14px 24px}
-  .logo{display:flex;align-items:center;gap:10px;font-size:1.45rem;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+  .logo .an{font-weight:500;opacity:.72}.logo b{color:var(--accent);font-weight:800}
+  .logo{display:flex;align-items:center;gap:10px;font-size:1.45rem;font-weight:700;letter-spacing:-.01em;line-height:1.15}
   .logo svg{flex:none;stroke:none}
   .tools{display:flex;align-items:center;gap:8px;flex:none}
   .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
   .ic:hover{background:var(--tint)}
   .lang{display:inline-flex;background:var(--card);border-radius:12px;box-shadow:var(--shade);overflow:hidden}
   .lang button{min-width:46px;min-height:44px;font-weight:600}
-  .lang button[aria-pressed=true]{background:var(--accent);color:#fff}
+  .lang button[aria-pressed=true]{background:var(--accent);color:var(--on);box-shadow:var(--glow)}
   .lang button:focus-visible{outline-offset:-4px}
 
   /* categories: icons down the side, or a scrolling row on phones */
@@ -40,8 +41,8 @@
   .cat.find{background:var(--tint);margin-bottom:12px}
   .cat:hover{background:var(--tint)}
   @media(min-width:760px){
-    .cat[aria-pressed=true]{background:var(--tint)}
-    .cat[aria-pressed=true]::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--fg)}
+    .cat[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+    .cat[aria-pressed=true]::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent);box-shadow:var(--glow)}
     .cat span{position:absolute;left:52px;z-index:3;background:var(--fg);color:var(--bg);padding:5px 12px;border-radius:8px;opacity:0;visibility:hidden;pointer-events:none}
     .cat.find span{display:none}
     .cat:hover span,.cat:focus-visible span{opacity:1;visibility:visible}
@@ -114,7 +115,7 @@
     .side{position:static;width:auto;flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:4px 16px;gap:4px}
     .side::-webkit-scrollbar{display:none}
     .cat{flex:none;padding:0 15px;gap:8px;border-radius:999px}.cat.find{margin:0 4px 0 0;padding:0}.cat.find span{display:none}
-    .cat[aria-pressed=true]{background:var(--accent);color:#fff}
+    .cat[aria-pressed=true]{background:var(--accent);color:var(--on);box-shadow:var(--glow)}
     main{padding:18px 16px 32px}h2{margin:30px 0 12px;font-size:1.35rem}
     .tile{border-radius:24px}.banner{height:min(76vw,360px)}.banner .info{left:16px;right:16px}
     .picks{height:min(72vw,330px);gap:12px}.top{gap:12px}
@@ -127,7 +128,7 @@
   @media(max-height:480px){nav{position:static}}
   @media(prefers-reduced-motion:reduce){.tile>.pic{transition:none}.tile:hover>.pic{transform:none}}
 
-  .player{position:fixed;inset:0;z-index:10;background:#111522;color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+  .player{position:fixed;inset:0;z-index:10;background:#0b0f1a;color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
   .bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px 6px 16px}
   .bar strong{font-size:1.1rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .close{flex:none;background:#fff;color:#111522;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700;font-size:1.05rem}
@@ -140,7 +141,7 @@
 <body>
 <div id="page">
   <header>
-    <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#e6317f"/><path d="M0 22 36 10v15a11 11 0 0 1-11 11H11A11 11 0 0 1 0 25z" fill="#ff8a00"/><path d="M13 10.5v15a1.5 1.5 0 0 0 2.3 1.3l11.6-7.5a1.5 1.5 0 0 0 0-2.6L15.300 9.200A1.500 1.500 0 0 0 13 10.500z" fill="#fff"/></svg><h1 id="name"></h1></div>
+    <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38c6ff"/><stop offset="1" stop-color="#3a5bff"/></linearGradient><clipPath id="lc"><rect width="36" height="36" rx="11"/></clipPath></defs><g clip-path="url(#lc)"><rect width="36" height="36" fill="url(#lg)"/><path d="M-2 36 8 24l5 5 12-11 13 18z" fill="#0a1a3f" opacity=".72"/><path d="M22.2 20.6 25 18l2.9 2.7-1.5-.4-1.4 1-1.4-.9z" fill="#fff"/></g><path d="M9.5 7.6v11a1.2 1.2 0 0 0 1.8 1l8.7-5.5a1.2 1.2 0 0 0 0-2l-8.7-5.5a1.2 1.2 0 0 0-1.8 1z" fill="#fff"/></svg><h1 id="name"></h1></div>
     <div class="tools">
       <button type="button" class="ic" id="theme"></button>
       <div class="lang" role="group" aria-label="Language / भाषा">
@@ -173,7 +174,7 @@
 (() => {
 "use strict";
 // ---------- settings you may want to change ----------
-const PORTAL_NAME = "Beyond Me Arcade";
+const PORTAL_NAME = "AnAlaska Play";
 const FEATURED = "cricket-super-over";                // slug of the game shown first in the big banner
 const BANNER_SECONDS = 6;
 
@@ -299,18 +300,16 @@ $("search").onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); $
 $("searchX").onclick = () => { closeSearch(); renderList(); $("find").focus({ preventScroll: true }); };
 
 // ---------- light / dark ----------
-const prefersDark = matchMedia("(prefers-color-scheme: dark)");
-const isDark = () => (document.documentElement.dataset.theme || (prefersDark.matches ? "dark" : "light")) === "dark";
+const isDark = () => (document.documentElement.dataset.theme || "dark") === "dark";   // dark is the default
 function showTheme() {
   const d = isDark(), l = d ? T().light : T().dark; $("theme").innerHTML = icon(d ? ICONS.sun : ICONS.moon, 24); $("theme").setAttribute("aria-label", l); $("theme").title = l;
-  document.querySelector("meta[name=theme-color]").content = d ? "#111522" : "#f7f4f1";
+  document.querySelector("meta[name=theme-color]").content = d ? "#0b0f1a" : "#f7f4f1";
 }
 $("theme").onclick = () => { const t = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = t; write("arcade.theme", t); showTheme(); };
-prefersDark.addEventListener("change", showTheme);
 
 function render() {
   const t = T();
-  document.documentElement.lang = lang; document.title = PORTAL_NAME; $("name").textContent = PORTAL_NAME;
+  document.documentElement.lang = lang; document.title = PORTAL_NAME; $("name").innerHTML = '<span class="an">An</span>Alaska <b>Play</b>';
   $("search").placeholder = t.search; $("search").setAttribute("aria-label", t.search); $("searchX").setAttribute("aria-label", t.endSearch);
   $("recentH").textContent = t.recent; $("made").textContent = t.made; $("yt").textContent = t.yt; $("close").textContent = t.close;
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));

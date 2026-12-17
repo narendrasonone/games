@@ -1,4 +1,4 @@
-# Game backlog – 90 new games for Beyond Me Arcade
+# Game backlog – 90 new games for AnAlaska Play
 
 Every game follows CLAUDE.md (single self-contained file, Playables SDK hooks,
 English + Hindi, kid-safe, positive endings, tested with Playwright).
