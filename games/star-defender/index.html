@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Star Defender</title>
+<meta name="claude:search" content="Star Defender is a gentle space arcade game for children. Steer a little spaceship that fires star beams by itself, turn falling space rocks into sparkles, and collect gems and shields. Similar to casual space shooting games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#1b1850;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "stardefender", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Star", title2: "Defender", go: "PLAY", how: "Drag your ship. It fires by itself!", cleared: "rocks cleared", best: "Best", wave: "Wave", shield: "Shield on!", power: "Power up!", full: "Full power!", heart: "Extra heart!", big: "A giant sleepy rock!", bump: "Bonk!", saved: "Shield saved you!", done: "Super Pilot!", gems: "Gems", newBest: "New best!", again: "Play again" },
+  hi: { title: "तारा", title2: "रक्षक", go: "खेलो", how: "जहाज़ खिसकाओ, वह खुद चमक छोड़ेगा!", cleared: "चट्टानें हटाईं", best: "सर्वश्रेष्ठ", wave: "लहर", shield: "सुरक्षा कवच!", power: "ताकत बढ़ी!", full: "पूरी ताकत!", heart: "एक और दिल!", big: "विशाल सोती चट्टान!", bump: "टक्कर!", saved: "कवच ने बचाया!", done: "सुपर पायलट!", gems: "रत्न", newBest: "नया रिकॉर्ड!", again: "फिर से खेलो" }
+};
+let L = TXT.en;
+
+// ---------- balance ----------
+const HEARTS = 3, GEMS_FOR_POWER = 8, SHIELD_T = 10, WAVE = 22;       // a new wave every 22 seconds
+const SIZE = [{ r: 5.2, hp: 1 }, { r: 8, hp: 2 }, { r: 11.5, hp: 4 }, { r: 20, hp: 26 }];   // small, middle, big, giant
+const gap = () => Math.max(0.34, 1.05 - wave * 0.085);                // seconds between rocks
+const fall = () => 25 + Math.min(34, wave * 3.4);                     // falling speed
+
+// ---------- game state ----------
+let me = { x: 0, y: 150, tilt: 0 }, target = [0, 150], rocks = [], shots = [], gems = [], stars = [], keys = {}, grab = null;
+let lives = HEARTS, cleared = 0, got = 0, power = 1, shield = 0, safe = 0, fireT = 0, rockT = 0, wave = 0, waveT = 0, shieldT = 14, shake = 0;
+const field = () => Math.min(VW / 2, 68);
+const floorY = () => VH - 22;
+function reset() { me = { x: 0, y: floorY(), tilt: 0 }; target = [0, floorY()]; rocks = []; shots = []; gems = []; lives = HEARTS; cleared = 0; got = 0; power = 1; shield = 0; safe = 1; fireT = 0; rockT = 0.6; wave = 0; waveT = 0; shieldT = 16; shake = 0; newBest = false; parts = []; pops = []; grab = null; }
+function start() { reset(); go("play"); tune([392, 523, 659, 784], 0.08); say(`${L.wave} 1`, 0, VH * 0.4, 12, "#ffe14d"); }
+function rock(k, x, y, vx) { const s = SIZE[k]; rocks.push({ k, r: s.r, hp: s.hp, full: s.hp, x, y, vx: vx || 0, vy: fall() * (k === 3 ? 0.4 : 1.18 - k * 0.14) * rnd(0.85, 1.15), a: rnd(0, 6), va: rnd(-1, 1) * (k === 3 ? 0.15 : 0.8), hit: 0, c: Math.floor(Math.random() * 4), n: Math.floor(Math.random() * 99) }); }
+function drop(x, y, k) { gems.push({ x, y, k, vy: -12, t: 0 }); }
+function shoot() {
+  const y = me.y - 11, add = (dx, vx) => shots.push({ x: me.x + dx, y, vx }); tone(900, 0.06, "triangle", 0.035, 1500);
+  if (power === 1) add(0, 0); else if (power === 2) { add(-3, 0); add(3, 0); } else if (power === 3) { add(0, 0); add(-4, -16); add(4, 16); } else { add(-2.4, 0); add(2.4, 0); add(-6, -18); add(6, 18); }
+}
+function crack(o) {
+  cleared++; const n = [8, 12, 18, 46][o.k]; burst(o.x, o.y, [ROCK[o.c][0], "#fff", "#ffe14d"], n, 18 + o.r * 2); noise(0.18 + o.k * 0.06, 500 - o.k * 90, 0.14, 0.004); tone(300 + Math.random() * 120, 0.14, "triangle", 0.12, 700); stars.push({ x: o.x, y: o.y, t: 0, r: o.r });
+  if (o.k === 1 || o.k === 2) for (const d of [-1, 1]) rock(o.k - 1, o.x + d * o.r * 0.5, o.y, d * rnd(7, 14)); if (o.k === 3) { shake = 0.4; confetti(30); tune([523, 659, 784, 1047], 0.08); for (let i = 0; i < 6; i++) drop(o.x + rnd(-14, 14), o.y + rnd(-8, 8), "gem"); drop(o.x, o.y, lives < HEARTS ? "heart" : "shield"); }
+  else if (Math.random() < 0.3) drop(o.x, o.y, "gem");
+}
+function collect(g) {
+  burst(g.x, g.y, ["#fff", "#8ff0ff", "#ffe14d"], 9, 22);
+  if (g.k === "gem") { got++; tone(880 + (got % 8) * 60, 0.12, "triangle", 0.13, 1500); if (got % GEMS_FOR_POWER === 0 && power < 4) { power++; say(power === 4 ? L.full : L.power, 0, VH * 0.35, 10, "#8ff0ff"); tune([659, 784, 988, 1319], 0.06); } }
+  else if (g.k === "shield") { shield = SHIELD_T; say(L.shield, 0, VH * 0.35, 9, "#8ff0ff"); tune([523, 784, 1047], 0.08); } else { lives = Math.min(HEARTS, lives + 1); say(L.heart, 0, VH * 0.35, 9, "#ff9db0"); tune([659, 880, 1175], 0.08); }
+}
+function bonk(o) {
+  if (o.k === 3) { o.y -= 14; o.vy = Math.abs(o.vy); } else { o.gone = true; burst(o.x, o.y, [ROCK[o.c][0], "#fff"], 12, 26); }
+  if (shield > 0) { shield = 0; safe = 1.2; say(L.saved, 0, VH * 0.35, 8, "#8ff0ff"); tone(600, 0.25, "sine", 0.14, 1200); return; }
+  lives--; safe = 2.4; shake = 0.3; power = Math.max(1, power - 1); say(L.bump, me.x, me.y - 22, 10, "#fff"); tone(400, 0.35, "sine", 0.14, 180); noise(0.2, 300, 0.2, 0.004); if (lives <= 0) finish();
+}
+function finish() { go("done"); newBest = cleared > D.best; if (newBest) D.best = cleared; confetti(40); tune([523, 659, 784, 659, 784, 1047], 0.14, 0.28); endRound(cleared); }
+
+// ---------- input ----------
+function press() { start(); }
+function down(x, y, e) { if (state !== "play") return; grab = e.pointerType === "mouse" ? null : [x - me.x, y - me.y]; if (!grab) target = [x, y]; }   // a finger can hold the ship from anywhere, so it never covers it
+function move(x, y, e) { if (state !== "play") return; if (e.pointerType === "mouse") target = [x, y]; else if (grab) target = [x - grab[0], y - grab[1]]; }
+function up() { grab = null; }
+function key(k, on) { const n = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" }[k.toLowerCase()] || k; keys[n] = on; if (on && (k === " " || k === "Enter") && (state === "title" || (state === "done" && stT > 1))) start(); }
+
+// ---------- drawing ----------
+const ROCK = [["#b9a3e8", "#8d74c9"], ["#f2b27a", "#cf8449"], ["#8fc7d8", "#5c9cb3"], ["#f09cb4", "#cb6a88"]];
+function drawSpace(t) {
+  const w = state === "title" ? 0 : wave, A = ["#1b1850", "#123a5e", "#3a1b56", "#14324a"], B = ["#5a3fa0", "#1f7f92", "#a0407f", "#4a5fc0"], i = w % 4; sky([A[i], A[i], B[i]]); const f = field();
+  for (let l = 0; l < 3; l++) for (let j = 0; j < 22; j++) { const y = (hash(j + l * 30) * VH + t * (5 + l * 9)) % (VH + 4) - 2; ctx.globalAlpha = 0.35 + l * 0.25; circ((hash(j + l * 30 + 200) - 0.5) * VW, y, 0.35 + l * 0.28, "#fff"); } ctx.globalAlpha = 1;
+  const p = (t * 3) % (VH + 90) - 45; circ(-VW * 0.3, p, 13, "#ffb35c"); circ(-VW * 0.3 - 4, p - 3, 4, "#ffc98a"); circ(-VW * 0.3 + 5, p + 4, 2.6, "#e8934a"); oval(-VW * 0.3, p, 21, 3.2, "rgba(255,235,190,.5)", -0.3); const q = (t * 4.2 + VH * 0.6) % (VH + 70) - 35; circ(VW * 0.34, q, 7, "#7fe0c0"); circ(VW * 0.34 - 2, q + 2, 2, "#5cc2a2"); circ(VW * 0.34 + 2.5, q - 2, 1.4, "#5cc2a2");
+  if (f < VW / 2 - 4) { ctx.fillStyle = "rgba(10,8,40,.35)"; ctx.fillRect(-VW / 2, 0, VW / 2 - f, VH); ctx.fillRect(f, 0, VW / 2 - f, VH); for (const d of [-1, 1]) for (let j = 0; j < VH / 9 + 1; j++) circ(d * f, (j * 9 + t * 12) % (VH + 9), 0.8, "#8ff0ff"); }
+}
+function drawRock(o, t) {
+  const [c, dk] = ROCK[o.c], r = o.r; ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a); const p = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, q = r * (0.88 + hash(o.n + i) * 0.22); p.push([Math.cos(a) * q, Math.sin(a) * q]); }
+  poly(p, o.hit > 0 ? "#fff" : c, INK, 1); if (o.hit <= 0) for (let i = 0; i < 4; i++) { const a = hash(o.n + i + 20) * 6.28, q = r * 0.62; circ(Math.cos(a) * q, Math.sin(a) * q, r * (0.1 + hash(o.n + i + 40) * 0.1), dk); } ctx.rotate(-o.a + Math.sin(o.a) * 0.2);
+  const s = r / 8, aw = o.hp < o.full || o.hit > 0; for (const d of [-2.5, 2.5]) { if (aw) { circ(d * s, -0.6 * s, 1.5 * s, "#fff"); circ(d * s, -0.5 * s, 0.85 * s, INK); } else arc(d * s, -0.8 * s, 1.2 * s, 0.1, Math.PI - 0.1, INK, 0.7 * Math.max(0.7, s)); oval(d * 1.7 * s, 1.4 * s, 1 * s, 0.6 * s, "rgba(255,80,110,.45)"); } if (aw) oval(0, 2.3 * s, 0.9 * s, 1.1 * s, INK); else arc(0, 1.2 * s, 1.1 * s, 0.2, Math.PI - 0.2, INK, 0.7 * Math.max(0.7, s)); ctx.restore();
+  if (o.k === 3) { box(o.x - 14, o.y - r - 7, 28, 3.6, 1.8, INK); box(o.x - 13.4, o.y - r - 6.4, Math.max(2.4, 26.8 * o.hp / o.full), 2.4, 1.2, "#ff6b8b"); }
+}
+function drawGem(g, t) {
+  const s = 1 + Math.sin(t * 6 + g.x) * 0.08; circ(g.x, g.y, 6.5 * s, g.k === "heart" ? "rgba(255,120,150,.3)" : "rgba(143,240,255,.25)"); if (g.k === "heart") { heart(g.x, g.y, 3.8 * s, "#ff4f6d"); return; }
+  ctx.save(); ctx.translate(g.x, g.y); ctx.scale(s, s); if (g.k === "gem") { poly([[-3.6, -1.4], [-1.8, -3.6], [1.8, -3.6], [3.6, -1.4], [0, 4]], "#5fe3ff", INK, 0.8); poly([[-1.6, -1.4], [1.6, -1.4], [0, 3.4]], "#c9f7ff"); path([[-3.4, -1.4], [3.4, -1.4]], "rgba(29,26,74,.5)", 0.4); } else { ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(4.4, -3.2); ctx.quadraticCurveTo(4.4, 2.6, 0, 5.2); ctx.quadraticCurveTo(-4.4, 2.6, -4.4, -3.2); ctx.closePath(); ctx.fillStyle = "#4c9bff"; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = INK; ctx.stroke(); star(0, -0.2, 2.5, "#ffe14d"); } ctx.restore();
+}
+function ship(x, y, s, t, tilt) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(s, s); const f = 5 + Math.sin(t * 40) * 1.4; for (const d of [-3.4, 3.4]) { poly([[d - 1.6, 7], [d + 1.6, 7], [d, 8.5 + f]], "#ff8a3d"); poly([[d - 0.8, 7], [d + 0.8, 7], [d, 7.6 + f * 0.6]], "#ffe14d"); }
+  poly([[-4, -1], [-11, 6], [-10, 8], [-3, 7]], "#ff4f7b", INK, 0.8); poly([[4, -1], [11, 6], [10, 8], [3, 7]], "#ff4f7b", INK, 0.8); circ(-9.6, 6.4, 1, "#ffe14d"); circ(9.6, 6.4, 1, "#ffe14d");
+  ctx.beginPath(); ctx.moveTo(0, -11.5); ctx.bezierCurveTo(6.5, -6, 6.5, 2, 4.4, 7.6); ctx.lineTo(-4.4, 7.6); ctx.bezierCurveTo(-6.5, 2, -6.5, -6, 0, -11.5); ctx.fillStyle = "#f4f6ff"; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = INK; ctx.stroke(); ctx.save(); ctx.clip(); ctx.fillStyle = "#ff4f7b"; ctx.fillRect(-8, -13, 16, 5.2); ctx.fillStyle = "#cfd8f5"; ctx.fillRect(2.4, -8, 5, 18); ctx.restore();
+  circ(0, -1.4, 3.9, INK); circ(0, -1.4, 3.2, "#8fe6ff"); circ(-1.2, -1.6, 0.7, INK); circ(1.2, -1.6, 0.7, INK); arc(0, -0.8, 1.1, 0.2, Math.PI - 0.2, INK, 0.45); oval(-1.4, -3.2, 1, 0.5, "rgba(255,255,255,.8)", -0.5); ctx.restore();
+}
+function drawHud() {
+  txt(String(cleared), 0, 12.5, 16, "#fff", "center", 36, INK); for (let i = 0; i < HEARTS; i++) heart(-VW / 2 + 7 + i * 8.6, 9, 3.4, i < lives ? "#ff4f6d" : "#5d5990"); drawGem({ x: VW / 2 - 24, y: 9, k: "gem" }, 0); txt(String(got), VW / 2 - 17, 9.5, 7.5, "#8ff0ff", "left", 14, INK);
+  box(VW / 2 - 29, 16.5, 25, 3.2, 1.6, INK); const p = power >= 4 ? 1 : (got % GEMS_FOR_POWER) / GEMS_FOR_POWER; if (p > 0.05) box(VW / 2 - 28.5, 17, 24 * p, 2.2, 1.1, power >= 4 ? "#ffe14d" : "#5fe3ff");
+}
+function drawTitle(t) {
+  const q = VH * 0.12, wide = VW > 150; if (wide) txt(`${L.title} ${L.title2}`, 0, q, 20, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 22, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + (L === TXT.hi ? 23 : 20), 18, "#fff", "center", VW - 8, INK); }
+  const y = VH * (wide ? 0.44 : 0.5), s = wide ? 1.7 : 2.1; [[-34, -16, 8, 0], [33, -20, 10, 1], [-30, 17, 6, 2], [36, 14, 7, 3]].forEach(([x, dy, r, c], i) => drawRock({ x, y: y + dy + Math.sin(t * 1.4 + i) * 2.5, r, c, n: i * 13, a: Math.sin(t + i) * 0.4, hp: 1, full: 1, hit: 0, k: 0 }, t)); ship(Math.sin(t * 1.3) * 4, y + Math.sin(t * 2.1) * 2, s, t, Math.sin(t * 1.3) * 0.1);
+  const p = 1 + Math.sin(t * 4) * 0.03, b = VH * 0.75; button("go", 0, b, 54 * p, 17 * p, L.go); txt(L.how, 0, b + 15.5, 6, "#fff", "center", VW - 6, INK); if (D.best) txt(`${L.best}: ${D.best}`, 0, b + 23.5, 5.6, "#ffe14d", "center", VW - 8, INK);
+}
+
+function update(dt) {
+  shake = Math.max(0, shake - dt); for (const s of stars) s.t += dt; stars = stars.filter((s) => s.t < 0.5); if (state !== "play") { for (const o of rocks) { o.y += o.vy * dt * 0.3; o.a += o.va * dt; } return; }
+  const f = field(); safe = Math.max(0, safe - dt); shield = Math.max(0, shield - dt); const kx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ky = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0); if (kx || ky) target = [me.x + kx * 14, me.y + ky * 14];
+  target[0] = clamp(target[0], -f + 9, f - 9); target[1] = clamp(target[1], VH * 0.4, VH - 14); const ox = me.x, k = Math.min(1, dt * 14), mx = 190 * dt; me.x += clamp((target[0] - me.x) * k, -mx, mx); me.y += clamp((target[1] - me.y) * k, -mx, mx); me.tilt += (clamp((me.x - ox) / (dt || 1) * 0.004, -0.4, 0.4) - me.tilt) * Math.min(1, dt * 10);
+  fireT -= dt; if (fireT <= 0) { fireT = 0.2; shoot(); } waveT += dt; if (waveT > WAVE) { waveT = 0; wave++; say(wave % 3 === 2 ? L.big : `${L.wave} ${wave + 1}`, 0, VH * 0.4, 11, "#ffe14d"); tune([523, 659], 0.1); if (wave % 3 === 2) rock(3, rnd(-f + 24, f - 24), -24); }
+  rockT -= dt; if (rockT <= 0) { rockT = gap() * rnd(0.7, 1.3) * 60 / Math.max(50, f); const r = Math.random(), q = r < 0.5 ? 0 : r < 0.84 || wave < 1 ? 1 : 2; rock(q, rnd(-f + SIZE[q].r, f - SIZE[q].r), -14, rnd(-5, 5)); } shieldT -= dt; if (shieldT <= 0) { shieldT = rnd(20, 27); gems.push({ x: rnd(-f + 12, f - 12), y: -8, k: "shield", vy: 20, t: 1 }); }
+  for (const s of shots) { s.y -= 165 * dt; s.x += s.vx * dt; } for (const o of rocks) { o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.va * dt; o.hit = Math.max(0, o.hit - dt * 12); if (Math.abs(o.x) > f - o.r) { o.vx = -Math.sign(o.x) * Math.abs(o.vx); o.x = clamp(o.x, -f + o.r, f - o.r); } }
+  for (const s of shots) for (const o of rocks) if (!s.gone && o.hp > 0 && o.y > -o.r * 0.5 && Math.hypot(s.x - o.x, s.y - o.y) < o.r + 1.4) { s.gone = true; o.hp--; o.hit = 1; burst(s.x, s.y, ["#fff", "#ffe14d"], 2, 12); if (o.hp <= 0) crack(o); else tone(240, 0.04, "square", 0.03); }
+  if (safe <= 0) for (const o of rocks) if (o.hp > 0 && state === "play" && safe <= 0 && Math.hypot(o.x - me.x, o.y - me.y) < o.r + 6.2) bonk(o);
+  for (const g of gems) { g.t += dt; g.vy += (24 - g.vy) * Math.min(1, dt * 2); g.y += g.vy * dt; const d = Math.hypot(g.x - me.x, g.y - me.y); if (d < 26) { g.x += (me.x - g.x) * dt * 6; g.y += (me.y - g.y) * dt * 6; } if (d < 11 && g.t > 0.2) { g.gone = true; collect(g); } }
+  shots = shots.filter((s) => !s.gone && s.y > -5); rocks = rocks.filter((o) => o.hp > 0 && !o.gone && o.y < VH + o.r + 4); gems = gems.filter((g) => !g.gone && g.y < VH + 8);
+}
+function draw(t) {
+  ctx.save(); if (shake > 0) ctx.translate(Math.sin(t * 90) * shake * 5, Math.cos(t * 80) * shake * 5); drawSpace(t); if (state === "title") { drawTitle(t); ctx.restore(); return; }
+  for (const s of shots) { path([[s.x, s.y + 4], [s.x, s.y]], "rgba(255,225,77,.5)", 2.4); star(s.x, s.y, 2.3, "#ffe14d", "#fff", 0.4); } for (const g of gems) drawGem(g, t); for (const o of rocks) drawRock(o, t); for (const s of stars) { ctx.globalAlpha = 1 - s.t * 2; star(s.x, s.y, s.r * (0.6 + s.t * 2), "#fff6b0"); } ctx.globalAlpha = 1;
+  if (!(safe > 0 && state === "play" && Math.sin(t * 28) > 0.2)) ship(me.x, me.y, 1, t, me.tilt); if (shield > 0 && (shield > 2 || Math.sin(t * 18) > -0.2)) { circ(me.x, me.y, 15, "rgba(95,227,255,.22)"); arc(me.x, me.y, 15 + Math.sin(t * 6) * 0.5, 0, 7, "#8ff0ff", 1); } drawParts(); ctx.restore();
+  if (state !== "done") { drawHud(); if (stT < 4.5) txt(L.how, 0, VH * 0.4 + 12, 6.2, "#fff", "center", Math.min(VW - 6, 150), INK); } drawPops(); if (state === "done") finishPanel(cleared, L.cleared, [["💎", `${L.gems}: ${got}`], ["🚩", `${L.wave}: ${wave + 1}`]]);
+}
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

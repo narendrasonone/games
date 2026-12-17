@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chai Tapri Tycoon</title>
+<meta name="claude:search" content="Chai Tapri Tycoon is a cheerful idle management game for children. The player runs a small roadside chai stall, tapping cutting chai, masala chai, biscuits, samosa, vada pav and bun maska to serve round cartoon customers before they get tired of waiting. Coins buy faster kettles, new snacks, a helper who serves and earns while away, and a bigger stall that grows from tapri to kiosk to cafe. Similar to cooking, serving and idle tycoon games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#8fd6ff;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem("chaitapri") || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem("chaitapri", s); } catch (e) {}
+  }
+};
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Chai Tapri", title2: "Tycoon", go: "Start", how: "Tap what each customer asks for!",
+        day: "Day", up: "Upgrades", close: "Close", max: "MAX", ready: "Cups ready",
+        boil: "Chai is boiling...", nobody: "Nobody asked for that yet!", fast: "Super fast!", thanks: "Thank you!", later: "Next time!",
+        over: "Day finished!", earned: "Coins earned", served: "Customers served", bestDay: "Best day", newBest: "New best day!", next: "Next day",
+        away: "While you were away", away2: "you earned", coins: "coins", collect: "Collect", sign: ["Chai", "Chai Kiosk", "Chai Café"],
+        items: { cutting: "Cutting chai", masala: "Masala chai", biscuit: "Chai + biscuit", samosa: "Samosa", vada: "Vada pav", bun: "Bun maska" },
+        ups: { kettle: ["Faster kettle", "Chai boils quicker"], kettle2: ["Second kettle", "Twice as much chai"],
+               samosa: ["Samosa", "New snack, 12 coins"], vada: ["Vada pav", "New snack, 15 coins"], bun: ["Bun maska", "New snack, 18 coins"],
+               helper: ["Helper", "Earns while away too"], stall: ["Bigger stall", "More coins per order"] } },
+  hi: { title: "चाय टपरी", title2: "टाइकून", go: "शुरू करो", how: "ग्राहक जो माँगे, वही टैप करो!",
+        day: "दिन", up: "अपग्रेड", close: "बंद करो", max: "पूरा", ready: "तैयार कप",
+        boil: "चाय उबल रही है...", nobody: "अभी यह किसी ने नहीं माँगा!", fast: "बहुत तेज़!", thanks: "धन्यवाद!", later: "फिर मिलेंगे!",
+        over: "दिन पूरा हुआ!", earned: "कमाए सिक्के", served: "ग्राहकों की सेवा", bestDay: "सबसे अच्छा दिन", newBest: "नया रिकॉर्ड!", next: "अगला दिन",
+        away: "जब आप बाहर थे", away2: "आपने कमाए", coins: "सिक्के", collect: "ले लो", sign: ["चाय", "चाय कियोस्क", "चाय कैफ़े"],
+        items: { cutting: "कटिंग चाय", masala: "मसाला चाय", biscuit: "चाय + बिस्कुट", samosa: "समोसा", vada: "वड़ा पाव", bun: "बन मस्का" },
+        ups: { kettle: ["तेज़ केतली", "चाय जल्दी उबलेगी"], kettle2: ["दूसरी केतली", "दोगुनी चाय"],
+               samosa: ["समोसा", "नया नाश्ता, 12 सिक्के"], vada: ["वड़ा पाव", "नया नाश्ता, 15 सिक्के"], bun: ["बन मस्का", "नया नाश्ता, 18 सिक्के"],
+               helper: ["सहायक", "बाद में भी कमाए"], stall: ["बड़ी दुकान", "हर ऑर्डर पर ज़्यादा सिक्के"] } }
+};
+let L = TXT.en;
+
+// ---------- balance ----------
+const DAY = 90, AWAY_CAP = 2 * 3600, AWAY_MIN = 60;   // seconds
+const ITEMS = [
+  { k: "cutting", price: 5, chai: true }, { k: "masala", price: 8, chai: true }, { k: "biscuit", price: 10, chai: true },
+  { k: "samosa", price: 12, buy: true }, { k: "vada", price: 15, buy: true }, { k: "bun", price: 18, buy: true }
+];
+const UPS = [
+  { k: "kettle", cost: [60, 180, 400] }, { k: "kettle2", cost: [150] },
+  { k: "samosa", cost: [80] }, { k: "vada", cost: [200] }, { k: "bun", cost: [350] },
+  { k: "helper", cost: [120, 350, 800] }, { k: "stall", cost: [300, 900] }
+];
+const BREW = [3.2, 2.5, 1.9, 1.4];          // seconds per cup, for each kettle
+const HELP_EVERY = [0, 7, 5, 3.5];          // seconds between helper serves
+const AWAY_RATE = [0, 3, 5, 8];             // coins per minute while the game is closed
+const STALL_BONUS = [1, 1.2, 1.4];
+
+// ---------- canvas ----------
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, wide = false;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  U = Math.max(0.5, Math.min(W, H * (W > H ? 0.75 : 0.62)) / 100);
+  wide = W / U > 175;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+const sfx = {
+  bell() { tone(1175, 0.7, "sine", 0.12); tone(1175 * 2.76, 0.35, "sine", 0.04); tone(1568, 0.8, "sine", 0.1, 0, 0.13); },
+  coin() { tone(1760, 0.09, "square", 0.05); tone(2349, 0.3, "square", 0.05, 0, 0.07); tone(3520, 0.2, "sine", 0.04, 0, 0.07); },
+  whistle() { tone(1250, 0.55, "sine", 0.05, 2050); tone(1262, 0.55, "triangle", 0.03, 2075); tone(2050, 0.35, "sine", 0.04, 1900, 0.5); },
+  pour() { tone(320, 0.22, "triangle", 0.1, 760); },
+  nope() { tone(330, 0.12, "sine", 0.12); tone(277, 0.16, "sine", 0.12, 0, 0.11); },
+  bye() { tone(440, 0.25, "sine", 0.1, 330); },
+  buy() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "triangle", 0.14, 0, i * 0.07)); },
+  done() { [784, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.28, "triangle", 0.14, 0, i * 0.13)); },
+  tick() { tone(700, 0.06, "sine", 0.08); }
+};
+
+// ---------- game state ----------
+let state = "title", paused = false, loaded = false, panel = false, away = 0;
+let coins = 0, bestDay = 0, day = 1, up = {}, games = 0;
+let dayT = DAY, dayCoins = 0, served = 0, newBest = false, doneT = 0;
+let cust = [], parts = [], floats = [], btns = [];
+let cups = 3, brewT = 0, spawnT = 0, helpT = 0, saveT = 0, whistleT = 0, msg = "", msgT = 0, coinPop = 0, upPop = 0, serveAnim = 0, helpAnim = 0;
+const wobble = {};
+
+const lv = (k) => up[k] || 0;
+const unlocked = () => ITEMS.filter((i) => !i.buy || lv(i.k));
+const kettles = () => 1 + lv("kettle2");
+const maxCups = () => 4 * kettles();
+const slots = () => lv("stall") ? 4 : 3;
+const costOf = (u) => u.cost[lv(u.k)];                 // undefined once fully upgraded
+const canBuy = (u) => costOf(u) !== undefined && coins >= costOf(u);
+
+function save() { if (loaded) store.save({ coins, bestDay, day, up, savedAt: Date.now() }); }
+function giveAway(savedAt) {
+  const secs = Math.min(AWAY_CAP, (Date.now() - savedAt) / 1000);
+  if (!lv("helper") || !(secs >= AWAY_MIN)) return;
+  const n = Math.floor(secs / 60 * AWAY_RATE[lv("helper")]);
+  coins += n; away += n; save();
+}
+function start() {
+  if (!loaded) return;
+  state = "play"; dayT = DAY; dayCoins = 0; served = 0; newBest = false; cust = []; floats = []; parts = [];
+  cups = 3; brewT = 0; spawnT = 0.5; helpT = 0; panel = false; ac(); sfx.tick();
+}
+async function finish() {
+  state = "done"; doneT = 0; games++; panel = false; sfx.done();
+  for (const c of cust) if (c.st !== "leave") leave(c, "happy", L.later);
+  newBest = dayCoins > bestDay; if (newBest) bestDay = dayCoins;
+  day++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: dayCoins }); } catch (e) {}
+    if (games % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+
+const COLS = ["#ff6b8b", "#4c9bff", "#ffc12e", "#8d6bff", "#2fbf83", "#ff8a3d", "#22b8cf", "#e667c9"];
+const SKIN = ["#f3c79b", "#d99a6c", "#b87747", "#8f5a35"];
+const HAIR = ["short", "bun", "curly", "turban", "plaits", "cap"];
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+let lastCol = "";
+function spawn() {
+  const used = cust.filter((c) => c.st !== "leave").map((c) => c.slot), free = [];
+  for (let i = 0; i < slots(); i++) if (!used.includes(i)) free.push(i);
+  if (!free.length) return false;
+  const pat = 15 + lv("stall") * 2 - Math.min(4, (day - 1) * 0.4);
+  const col = any(COLS.filter((c) => c !== lastCol)); lastCol = col;
+  cust.push({ slot: free[0], x: W + 14 * U, order: any(unlocked()), pat, max: pat, st: "walk", mood: "calm",
+              look: { col, skin: any(SKIN), hair: any(HAIR), seed: Math.random() * 9 }, hop: 0 });
+  sfx.bell(); return true;
+}
+function leave(c, mood, words) { c.st = "leave"; c.mood = mood; c.words = words; c.lt = 0; }
+function say(s) { msg = s; msgT = 1.5; }
+function serve(c, byHelper) {
+  if (c.order.chai) { cups--; sfx.pour(); }
+  const quick = !byHelper && c.pat / c.max > 0.7;
+  const n = Math.round(c.order.price * STALL_BONUS[lv("stall")]) + (quick ? 2 : 0);
+  coins += n; dayCoins += n; served++; coinPop = 0.3; c.hop = 1; sfx.coin();
+  leave(c, "happy", quick ? L.fast : L.thanks);
+  if (byHelper) helpAnim = 0.6; else serveAnim = 0.5;
+  const y = layout().feet - 34 * U;
+  floats.push({ s: "+" + n, x: c.x, y, life: 1.3 });
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * 6.28, s = (0.5 + Math.random()) * 26 * U;
+    parts.push({ x: c.x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 12 * U, life: 1, col: any(["#ffd23f", "#fff1a8", "#ff8a00"]) });
+  }
+}
+const waiting = () => cust.filter((c) => c.st !== "leave").sort((a, b) => a.pat - b.pat);
+function tapItem(it) {
+  if (state !== "play" || panel || paused) return;
+  const c = waiting().find((x) => x.order.k === it.k);
+  if (!c) { wobble[it.k] = 0.35; sfx.nope(); say(L.nobody); return; }
+  if (it.chai && cups < 1) { wobble[it.k] = 0.35; sfx.nope(); say(L.boil); return; }
+  serve(c, false);
+}
+function buy(u) {
+  if (!canBuy(u)) { wobble["u" + u.k] = 0.35; sfx.nope(); return; }
+  coins -= costOf(u); up[u.k] = lv(u.k) + 1; upPop = 0.5; sfx.buy(); save();
+}
+function togglePanel() { if (state !== "title" && !away) { panel = !panel; sfx.tick(); } }
+function collect() { away = 0; sfx.coin(); }
+
+// ---------- input ----------
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused) return;
+  for (let i = btns.length - 1; i >= 0; i--) {
+    const b = btns[i];
+    if (e.clientX >= b.x && e.clientX <= b.x + b.w && e.clientY >= b.y && e.clientY <= b.y + b.h) { b.fn(); return; }
+  }
+});
+// Keys: 1-6 serve (or buy, in the upgrade panel), U opens upgrades, Space / Enter continues
+addEventListener("keydown", (e) => {
+  if (e.repeat || paused) return; ac();
+  const n = +e.key;
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (away) collect(); else if (panel) togglePanel(); else if (state === "title" || (state === "done" && doneT > 1)) start();
+  } else if (e.key === "u" || e.key === "U") togglePanel();
+  else if (n >= 1 && !away) {
+    if (panel) { if (UPS[n - 1]) buy(UPS[n - 1]); } else { const it = unlocked()[n - 1]; if (it) tapItem(it); }
+  }
+});
+
+// ---------- drawing helpers ----------
+const INK = "#3b1f14";
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) {
+  rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.lineWidth = lw || 0.8 * U; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, a, b, rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill) { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fill(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+// text that shrinks to fit maxW; pass a stroke colour for outlined text
+function txt(s, x, y, size, col, align, maxW, stroke) {
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function mix(a, b, t) {
+  const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return "rgb(" + [0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t)).join(",") + ")";
+}
+function coin(x, y, r) {
+  circ(x, y, r, "#c77700"); circ(x, y, r * 0.86, "#ffc928"); circ(x, y, r * 0.6, "#ffe27a"); oval(x - r * 0.2, y - r * 0.25, r * 0.22, r * 0.12, "#fff", -0.6);
+}
+function button(x, y, w, h, label, fill, fn, size) {
+  box(x, y + 1.2 * U, w, h, h * 0.35, INK); box(x, y, w, h, h * 0.35, fill, INK, 0.9 * U);
+  txt(label, x + w / 2, y + h * 0.53, size, INK, "center", w - 5 * U);
+  const pad = Math.max(0, (44 - h) / 2);                // keep small buttons easy to tap
+  btns.push({ x, y: y - pad, w, h: h + 1.2 * U + pad * 2, fn });
+}
+
+// ---------- food (about 20 wide, centred on x,y) ----------
+function food(k, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (k === "cutting") {                                  // small ribbed glass
+    poly([[-5, -7], [5, -7], [3.8, 8], [-3.8, 8]], "#eaf7fb");
+    poly([[-4.4, -3], [4.4, -3], [3.5, 7], [-3.5, 7]], "#c47a3a");
+    oval(0, -3, 4.4, 1.2, "#e0a468");
+    ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = 0.7;
+    for (const i of [-2.4, 0, 2.4]) { ctx.beginPath(); ctx.moveTo(i, -1); ctx.lineTo(i * 0.8, 7); ctx.stroke(); }
+    ctx.strokeStyle = "#6d8f9c"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-5, -7); ctx.lineTo(-3.8, 8); ctx.lineTo(3.8, 8); ctx.lineTo(5, -7); ctx.closePath(); ctx.stroke();
+  } else if (k === "masala") {                            // clay kulhad with spices
+    poly([[-7.5, -6], [7.5, -6], [4.6, 8], [-4.6, 8]], "#c4552d"); poly([[-6.9, -3], [6.9, -3], [6.5, -1], [-6.5, -1]], "#e27a4c");
+    oval(0, -6, 7.5, 2.4, "#9c3d1c"); oval(0, -5.8, 6, 1.6, "#c98645");
+    oval(-1.5, -6.6, 2.6, 1.1, "#4fa648", -0.4); oval(2, -6.2, 2.2, 1, "#70c25e", 0.4);
+  } else if (k === "biscuit") {                           // cup and saucer with two biscuits
+    ctx.strokeStyle = "#2f8f9d"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(2.5, 0, 3.2, -1.4, 1.4); ctx.stroke();
+    poly([[-9, -5], [3, -5], [1.6, 6], [-7.6, 6]], "#4fc0cf"); oval(-3, -5, 6, 1.8, "#e9fbff"); oval(-3, -4.8, 4.9, 1.2, "#c47a3a");
+    oval(-1, 7.2, 10, 1.7, "#a9dfe8");
+    for (const [bx, by] of [[7.4, 1], [5.6, 4]]) {
+      circ(bx, by, 4, "#b86f22"); circ(bx, by, 3.3, "#eeb35c");
+      for (const [a, b] of [[-1, -1], [1.2, -0.6], [0, 1.2]]) circ(bx + a, by + b, 0.45, "#a8641e");
+    }
+  } else if (k === "samosa") {
+    ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(9, 6); ctx.lineTo(-9, 6); ctx.closePath();
+    ctx.fillStyle = "#e9a03b"; ctx.strokeStyle = "#b36a17"; ctx.lineWidth = 1.6; ctx.fill(); ctx.stroke();
+    poly([[0, -5.5], [2.5, 5], [-7, 5]], "#f6bf62"); oval(7.4, 7, 3.4, 1.8, "#4fa648"); oval(7.4, 6.6, 2.4, 1.1, "#7ccf5b");
+  } else if (k === "vada") {
+    rr(-9, 2, 18, 5.6, 2.4); ctx.fillStyle = "#d98a3d"; ctx.fill();
+    oval(0, 1.6, 8.8, 3.6, "#f2b62d"); oval(0, 3, 9, 1.4, "#4fa648");
+    ctx.fillStyle = "#e79d4e"; ctx.beginPath(); ctx.ellipse(0, -0.6, 9.2, 7.2, 0, Math.PI, 0); ctx.fill(); oval(-3, -4.6, 2.6, 1.1, "#f7c88b", -0.4);
+  } else {                                                // bun maska
+    rr(-9, 1.6, 18, 5.6, 2.6); ctx.fillStyle = "#d1803a"; ctx.fill();
+    ctx.fillStyle = "#fff6c9"; rr(-9.4, -1, 18.8, 3.6, 1.8); ctx.fill(); rr(3, 1, 3, 4, 1.4); ctx.fill();
+    ctx.fillStyle = "#b9622a"; ctx.beginPath(); ctx.ellipse(0, -0.6, 9, 7, 0, Math.PI, 0); ctx.fill(); oval(-3, -4.6, 2.8, 1.1, "#e59a5e", -0.4);
+    for (const [a, b] of [[1, -5], [4, -3.6], [2, -2.6]]) circ(a, b, 0.6, "#5c2b12");
+  }
+  ctx.restore();
+}
+function steam(x, y, s, t) {
+  ctx.lineCap = "round"; ctx.lineWidth = 1.1 * s;
+  for (let i = 0; i < 2; i++) {
+    const p = (t * 0.5 + i * 0.5) % 1, bx = x + (i * 3 - 1.5) * s; ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - p)})`;
+    ctx.beginPath(); ctx.moveTo(bx, y - p * 7 * s);
+    ctx.quadraticCurveTo(x + (i * 3 + Math.sin(t * 3 + i) * 2) * s, y - (p * 7 + 2.5) * s, bx, y - (p * 7 + 5) * s); ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+function kettle(x, y, s, col, t) {                        // base sits on x,y; t makes it rattle
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (t != null) ctx.rotate(Math.sin(t * 30) * 0.02);
+  ctx.strokeStyle = col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -8, 5.4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  poly([[4, -3], [9.5, -8.5], [8, -9.5], [3, -6]], col[1]);
+  ctx.fillStyle = col[0]; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(-7, -9, 0, -9); ctx.quadraticCurveTo(7, -9, 6, 0); ctx.closePath(); ctx.fill();
+  oval(0, -8.6, 3.4, 1, col[1]); circ(0, -9.8, 1, INK); oval(-3, -5, 1, 2.2, "rgba(255,255,255,.55)", 0.3);
+  ctx.restore();
+}
+const KCOL = [["#b9c4cc", "#7f8d97"], ["#f0a23a", "#b66f12"], ["#ef6351", "#a83223"], ["#7d6bff", "#4a3ac0"]];
+
+// ---------- people (feet at x,y; about 28 tall) ----------
+function person(x, y, s, k, mood, t, walk) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const b = Math.sin(t * (walk ? 11 : 2.4) + k.seed) * (walk ? 0.8 : 0.35), sw = walk ? Math.sin(t * 11 + k.seed) * 2.2 : 0;
+  oval(0, 0.2, 8, 1.6, "rgba(59,31,20,.2)");
+  ctx.fillStyle = INK; rr(-4.6 + sw, -3, 3.8, 3.2, 1.5); ctx.fill(); rr(0.8 - sw, -3, 3.8, 3.2, 1.5); ctx.fill();
+  ctx.translate(0, b);
+  const arms = mood === "happy" ? -7 : 1.5;
+  ctx.strokeStyle = k.skin; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 6, -10); ctx.lineTo(d * 9.6, -9 + arms); ctx.stroke(); }
+  oval(0, -8.4, 8, 7, k.col); if (k.apron) { rr(-4.4, -10, 8.8, 8, 2); ctx.fillStyle = "#fff8e4"; ctx.fill(); }
+  const hc = "#2b1a16";
+  if (k.hair === "bun") circ(0, -28, 3.2, hc);
+  if (k.hair === "plaits") { oval(-7.6, -15, 1.9, 4.6, hc, 0.2); oval(7.6, -15, 1.9, 4.6, hc, -0.2); circ(-8.2, -11, 1.3, "#ff4081"); circ(8.2, -11, 1.3, "#ff4081"); }
+  circ(0, -19.6, 7.6, k.skin);
+  if (k.hair === "curly") { for (let i = 0; i < 7; i++) { const a = Math.PI + i * Math.PI / 6; circ(Math.cos(a) * 6.6, -21.6 + Math.sin(a) * 5.6, 2.7, hc); } }
+  else if (k.hair === "turban") {
+    ctx.fillStyle = "#ff8a00"; ctx.beginPath(); ctx.ellipse(0, -22, 8.4, 7.4, 0, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = "#c75f00"; ctx.lineWidth = 0.9; for (const r of [2.4, 5]) { ctx.beginPath(); ctx.ellipse(0, -22, 8, r, 0, Math.PI, 0); ctx.stroke(); }
+  } else if (k.hair === "cap") {
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(0, -22.4, 7.4, 5.6, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#2f8cff"; ctx.fillRect(-7.4, -23.4, 14.8, 1.6);
+  } else { ctx.fillStyle = hc; ctx.beginPath(); ctx.ellipse(0, -21.4, 7.7, 6.2, 0, Math.PI, 0); ctx.quadraticCurveTo(0, -24.6, -7.7, -21.4); ctx.fill(); }
+  // face
+  const blink = (t + k.seed) % 3.4 < 0.12;
+  ctx.strokeStyle = INK; ctx.lineWidth = 0.9;
+  for (const d of [-2.8, 2.8]) {
+    if (mood === "happy") { ctx.beginPath(); ctx.arc(d, -18.6, 1.3, Math.PI, 0); ctx.stroke(); }
+    else if (blink) { ctx.beginPath(); ctx.moveTo(d - 1, -19); ctx.lineTo(d + 1, -19); ctx.stroke(); } else circ(d, -19, 1.1, INK);
+  }
+  oval(-4.6, -16.6, 1.5, 0.9, "rgba(255,90,90,.35)"); oval(4.6, -16.6, 1.5, 0.9, "rgba(255,90,90,.35)");
+  ctx.beginPath();
+  if (mood === "happy") { ctx.arc(0, -17, 2.6, 0, Math.PI); ctx.closePath(); ctx.fillStyle = "#b3262e"; ctx.fill(); }
+  else if (mood === "sad") { ctx.arc(0, -13.6, 1.9, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  else { ctx.arc(0, -17, 2.2, 0.3, Math.PI - 0.3); ctx.stroke(); }
+  ctx.restore();
+}
+const OWNER = { col: "#d6336c", skin: "#b87747", hair: "short", seed: 1, apron: true };
+const HELPER = { col: "#2f8cff", skin: "#d99a6c", hair: "cap", seed: 4, apron: true };
+
+// ---------- stall (base centre at x,y; about 76 wide, 64-72 tall) ----------
+function awning(x1, x2, y, h, a, b) {
+  const n = 8, w = (x2 - x1) / n, mid = (x1 + x2) / 2, pinch = (x) => mid + (x - mid) * 0.92;
+  for (let i = 0; i < n; i++) {
+    const l = x1 + i * w;
+    poly([[pinch(l), y], [pinch(l + w), y], [l + w, y + h], [l, y + h]], i % 2 ? a : b);
+    ctx.beginPath(); ctx.arc(l + w / 2, y + h, w / 2, 0, Math.PI); ctx.fill();
+  }
+}
+function sign(y, w, h, fill, col, s) {
+  rr(-w / 2, y, w, h, 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.stroke();
+  txt(s, 0, y + h * 0.54, h * 0.72, col, "center", w - 4);
+}
+function pot(x, y) {
+  for (const a of [-0.7, 0.7, 0]) oval(x + a * 4, y - 9, 1.6, 4.4, a ? "#3f9d4b" : "#62bd5a", a);
+  poly([[x - 3, y - 5], [x + 3, y - 5], [x + 2.2, y], [x - 2.2, y]], "#c4552d");
+}
+function stall(x, y, s, level, t, live) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  oval(0, 0.5, 38, 3, "rgba(59,31,20,.2)");
+  // back wall
+  if (level === 0) { ctx.fillStyle = "#a8713c"; for (const p of [-30, 27]) ctx.fillRect(p, -54, 3, 54); }
+  else if (level === 1) { rr(-34, -50, 68, 50, 2); ctx.fillStyle = "#1f8a86"; ctx.fill(); rr(-29, -46, 58, 30, 1.5); ctx.fillStyle = "#ffe9b8"; ctx.fill(); }
+  else {
+    rr(-37, -60, 74, 60, 3); ctx.fillStyle = "#f7b7a3"; ctx.fill(); rr(-31, -46, 62, 30, 2); ctx.fillStyle = "#fff3cf"; ctx.fill();
+    poly([[-31, -46], [-20, -46], [-28, -18], [-31, -18]], "rgba(255,255,255,.7)");
+  }
+  if (level) {                                            // shelves of jars
+    ctx.fillStyle = "#8a5526"; ctx.fillRect(-27, -34, 14, 1.4); ctx.fillRect(13, -34, 14, 1.4);
+    ["#f2b62d", "#e6317f", "#4fa648", "#2f8cff", "#ff8a00", "#8d6bff"].forEach((c, i) => {
+      const jx = (i < 3 ? -24.5 : 15.5) + (i % 3) * 4.5; rr(jx - 1.7, -38.4, 3.4, 4.4, 0.8); ctx.fillStyle = c; ctx.fill(); ctx.fillStyle = INK; ctx.fillRect(jx - 1.3, -39.4, 2.6, 1);
+    });
+  }
+  // people behind the counter
+  person(1 + (live && serveAnim > 0 ? Math.sin(serveAnim * 12) : 0), -11, 0.85, OWNER, live && serveAnim > 0 ? "happy" : "calm", t);
+  if (lv("helper") && live) person(19, -15.5 - Math.abs(Math.sin(helpAnim * 10)) * 1.5, 0.78, HELPER, helpAnim > 0 ? "happy" : "calm", t);
+  // counter
+  if (level === 0) {
+    ctx.fillStyle = "#c98a4b"; ctx.fillRect(-33, -18, 66, 12); ctx.fillStyle = "#a8713c"; for (const p of [-33, -19.5, -6, 7.5, 21]) ctx.fillRect(p, -18, 0.8, 12);
+    ctx.fillStyle = "#7a4a22"; ctx.fillRect(-35, -20, 70, 2.8);
+    for (const p of [-20, 20]) {
+      circ(p, -5, 5.2, INK); circ(p, -5, 3.8, "#c98a4b"); ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(p - Math.cos(a) * 4, -5 - Math.sin(a) * 4); ctx.lineTo(p + Math.cos(a) * 4, -5 + Math.sin(a) * 4); ctx.stroke(); }
+    }
+  } else if (level === 1) {
+    ctx.fillStyle = "#ffc12e"; ctx.fillRect(-34, -18, 68, 18);
+    for (let i = 0; i < 6; i++) { const c = -28.3 + i * 11.3; poly([[c, -15], [c + 4.6, -9], [c, -3], [c - 4.6, -9]], i % 2 ? "#e6317f" : "#1f8a86"); }
+    ctx.fillStyle = "#7a4a22"; ctx.fillRect(-36, -20, 72, 2.8);
+  } else {
+    ctx.fillStyle = "#7b3f61"; ctx.fillRect(-37, -18, 74, 18); ctx.fillStyle = "#95537a"; for (let i = 0; i < 5; i++) { rr(-34 + i * 13.8, -15, 12.6, 12, 1.5); ctx.fill(); }
+    ctx.fillStyle = "#fff8e4"; ctx.fillRect(-39, -20.4, 78, 3.2); pot(-41, 0); pot(41, 0);
+  }
+  const boiling = live && cups < maxCups();
+  kettle(-25, -20, 0.95, KCOL[lv("kettle")], boiling ? t : null);
+  if (lv("kettle2")) kettle(-11, -20, 0.8, KCOL[(lv("kettle") + 1) % 4], boiling ? t + 1 : null);
+  if (boiling) steam(-16, -29, 0.8, t);
+  ITEMS.filter((i) => i.buy && lv(i.k)).forEach((i, n) => { oval(10.5 + n * 9, -20.4, 4.4, 1, "#fff"); food(i.k, 10.5 + n * 9, -23, 0.34); });
+  // roof
+  if (level === 0) {
+    poly([[-37, -49], [37, -49], [30, -58], [-30, -58]], "#2f7fc4"); poly([[-8, -58], [8, -58], [10, -49], [-10, -49]], "#58a6e6"); poly([[18, -55], [25, -55], [26, -50.5], [19, -50.5]], "#f2b62d");
+    sign(-64, 28, 10, "#fff8e4", "#c2410c", L.sign[0]);
+  } else if (level === 1) {
+    awning(-39, 39, -53, 8, "#e6317f", "#fff8e4"); sign(-64, 50, 10, "#23164d", "#ffd23f", L.sign[1]);
+    for (let i = 0; i < 9; i++) circ(-36 + i * 9, -54, 1.1, (Math.floor(t * 2) + i) % 2 ? "#ffd23f" : "#ff8a3d");
+  } else {
+    poly([[-40, -58], [40, -58], [36, -63], [-36, -63]], "#7b3f61"); awning(-41, 41, -58, 9, "#2fbf83", "#fff8e4"); sign(-72, 58, 13, "#7b3f61", "#ffe27a", L.sign[2]);
+    for (const p of [-12, 28]) { ctx.strokeStyle = INK; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(p, -45); ctx.lineTo(p, -42.5); ctx.stroke(); circ(p, -41, 4, "rgba(255,210,63,.35)"); circ(p, -41, 2, "#ffb020"); }
+  }
+  ctx.restore();
+}
+
+// ---------- layout ----------
+function layout() {
+  const list = unlocked(), cols = wide ? list.length : 3, rows = Math.ceil(list.length / cols);
+  const hud = 21 * U, th = 24 * U, ch = 10 * U + rows * (th + 2.5 * U) + 1.5 * U, top = H - ch, scene = top - hud;
+  const tw = Math.min(30 * U, (W - 8 * U) / cols - 2.5 * U), feet = top - 4 * U;
+  let ss, sx, sy, cx0, gap;
+  if (wide) { ss = Math.min(1.1, (scene - 8 * U) / (74 * U)); sx = W / 2 - 46 * U; sy = top - 8 * U; cx0 = W / 2 + 6 * U; gap = 23 * U; }
+  else { ss = Math.min(1.2, (scene - 52 * U) / (74 * U)); sx = W / 2; sy = top - 52 * U; gap = Math.min(29 * U, (W - 4 * U) / slots()); cx0 = W / 2 - gap * (slots() - 1) / 2; }
+  return { list, cols, hud, th, tw, ch, top, feet, ss: Math.max(0.3, ss), sx, sy, cx0, gap, ground: sy - 5 * U };
+}
+
+// ---------- scene ----------
+const WALLS = ["#ffd3b5", "#bfe3d0", "#f9c6d7", "#cfd8ff", "#ffe6a8"];
+function drawScene(l, t) {
+  const p = state === "title" ? 0.15 : 1 - dayT / DAY, e = Math.max(0, (p - 0.45) / 0.55);   // e: how close to evening
+  const g = ctx.createLinearGradient(0, 0, 0, l.ground); g.addColorStop(0, mix("#6cc8ff", "#f27f6e", e)); g.addColorStop(1, mix("#dff6ff", "#ffe0a3", e));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, l.ground + 1);
+  const ax = W * (0.12 + p * 0.76), ay = l.ground * (0.62 - Math.sin(p * Math.PI) * 0.28);
+  circ(ax, ay, 11 * U, "rgba(255,236,150,.4)"); circ(ax, ay, 7.5 * U, mix("#ffe14d", "#ff9a3d", e));
+  for (let i = 0; i < 4; i++) {
+    const s = (3.4 + i % 3) * U, x = ((i * 0.31 * W + t * U * (1 + i % 2)) % (W + 30 * U)) - 15 * U, y = l.hud + (5 + i * 9 % 22) * U;
+    ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.arc(x + s, y + s * 0.25, s * 0.8, 0, 7); ctx.arc(x - s, y + s * 0.25, s * 0.75, 0, 7); ctx.fill();
+  }
+  // houses and trees along the street
+  for (let i = 0; i * 24 * U < W; i++) {
+    const x = i * 24 * U, h = (22 + (i * 7) % 13) * U, y = l.ground;
+    ctx.fillStyle = mix(WALLS[i % 5], "#e8956b", e * 0.45); ctx.fillRect(x, y - h, 20 * U, h);
+    ctx.fillStyle = mix("#b5654a", "#8c4a44", e); ctx.fillRect(x - U, y - h - 2 * U, 22 * U, 2.6 * U);
+    ctx.fillStyle = e > 0.55 ? "#ffe27a" : "#7fa9c4"; for (const [a, b] of [[4, 5], [12, 5], [4, 14], [12, 14]]) ctx.fillRect(x + a * U, y - h + b * U, 4 * U, 5 * U);
+    if (i % 2) {
+      ctx.fillStyle = "#7a4a22"; ctx.fillRect(x + 20.5 * U, y - 10 * U, 2 * U, 10 * U);
+      circ(x + 21.5 * U, y - 14 * U, 6.5 * U, mix("#3f9d4b", "#5c7f3f", e)); circ(x + 18.5 * U, y - 11 * U, 4.5 * U, mix("#58b95a", "#78924a", e));
+    }
+  }
+  // paving
+  ctx.fillStyle = mix("#e8c48f", "#d09a68", e); ctx.fillRect(0, l.ground, W, H - l.ground);
+  ctx.fillStyle = mix("#f3d8ab", "#dfae7c", e);
+  for (let i = 0; l.ground + i * 9 * U < H; i++) for (let j = -1; j * 17 * U < W; j++) { rr(j * 17 * U + (i % 2) * 8.5 * U, l.ground + i * 9 * U + U, 15.5 * U, 7.4 * U, 1.5 * U); ctx.fill(); }
+  const k = 1 + (upPop > 0 ? Math.sin(upPop * 12) * 0.04 : 0);
+  stall(l.sx, l.sy, l.ss * U * k, lv("stall"), t, state !== "title");
+}
+function bubble(c, l) {
+  const w = 20 * U, h = 19 * U, x = c.x - w / 2, y = l.feet - 51 * U;
+  poly([[c.x - 2.5 * U, y + h - U], [c.x + 2.5 * U, y + h - U], [c.x, y + h + 3 * U]], INK);
+  box(x, y, w, h, 5 * U, "#fff", INK, 0.8 * U);
+  poly([[c.x - 1.6 * U, y + h - U], [c.x + 1.6 * U, y + h - U], [c.x, y + h + 1.4 * U]], "#fff");
+  food(c.order.k, c.x, y + 8 * U, 0.68 * U);
+  const f = Math.max(0, c.pat / c.max); box(x + 3 * U, y + h - 4 * U, w - 6 * U, 2.2 * U, 1.1 * U, "#eadfce");
+  if (f > 0.06) box(x + 3 * U, y + h - 4 * U, (w - 6 * U) * f, 2.2 * U, 1.1 * U, f > 0.5 ? "#2fbf83" : f > 0.25 ? "#ffb020" : "#ef6351");
+}
+function drawCounter(l, t) {
+  ctx.fillStyle = "#7a4a22"; ctx.fillRect(0, l.top, W, l.ch); ctx.fillStyle = "#9a6232"; ctx.fillRect(0, l.top, W, 2 * U);
+  // cups of chai ready to serve
+  const m = maxCups(), cs = 5.6 * U, cy = l.top + 6 * U, lab = 30 * U, x0 = W / 2 - (lab + m * cs) / 2;
+  txt(L.ready, x0 + lab - 2.5 * U, cy, 4.4 * U, "#ffe9c4", "right", lab - 3 * U);
+  for (let i = 0; i < m; i++) {
+    const x = x0 + lab + (i + 0.5) * cs; ctx.globalAlpha = i < cups ? 1 : 0.28; food("cutting", x, cy, 0.4 * U); ctx.globalAlpha = 1;
+    if (i === cups) { ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 0.8 * U; ctx.beginPath(); ctx.arc(x, cy, 2.5 * U, -1.57, -1.57 + 6.28 * Math.min(1, brewT)); ctx.stroke(); }
+  }
+  const first = day === 1 && served < 3 && state === "play" ? waiting()[0] : null;     // show new players what to tap
+  l.list.forEach((it, i) => {
+    const r = Math.floor(i / l.cols), inRow = Math.min(l.cols, l.list.length - r * l.cols), step = l.tw + 2.5 * U;
+    const shake = wobble[it.k] > 0 ? Math.sin(wobble[it.k] * 50) * 1.2 * U : 0;
+    const x = W / 2 - (inRow * step - 2.5 * U) / 2 + (i % l.cols) * step, y = l.top + 10 * U + r * (l.th + 2.5 * U), mx = x + l.tw / 2 + shake;
+    const hint = first && first.order.k === it.k;
+    box(x + shake, y + U, l.tw, l.th - U, 4 * U, "#4d2a12");
+    box(x + shake, y, l.tw, l.th - U, 4 * U, hint ? "#fff1a8" : "#fff8e4", hint ? "#ff8a00" : INK, (hint ? 1.5 : 0.8) * U);
+    ctx.globalAlpha = it.chai && cups < 1 ? 0.35 : 1; food(it.k, mx, y + 9 * U, 0.82 * U); ctx.globalAlpha = 1;
+    txt(L.items[it.k], mx, y + 19.4 * U, 4.2 * U, INK, "center", l.tw - 3 * U);
+    if (hint) { const hy = y + (2 + Math.abs(Math.sin(t * 5)) * 2.5) * U; poly([[x + 2 * U, hy], [x + 7 * U, hy], [x + 4.5 * U, hy + 4.5 * U]], "#e6317f"); }
+    btns.push({ x, y, w: l.tw, h: l.th, fn: () => tapItem(it) });
+  });
+}
+function drawHud() {
+  const bw = Math.min(W - 4 * U, 170 * U), x0 = (W - bw) / 2, w = 31 * U, x = x0 + bw - w, ready = UPS.some(canBuy);
+  box(x0, 2 * U, 30 * U, 11 * U, 5.5 * U, "#fff8e4", INK, 0.8 * U);
+  coin(x0 + 6 * U, 7.5 * U, 3.8 * U * (1 + coinPop)); txt(String(coins), x0 + 11.5 * U, 7.8 * U, 6 * U, INK, "left", 16 * U);
+  txt(`${L.day} ${state === "done" ? day - 1 : day}`, W / 2, 7.8 * U, 6 * U, "#fff", "center", 24 * U, INK);
+  button(x, 2 * U, w, 10.4 * U, L.up, ready ? "#ffd23f" : "#fff8e4", togglePanel, 5 * U);
+  if (ready) circ(x + w - 1.5 * U, 3 * U, 2 * U, "#e6317f");
+  const f = Math.max(0, dayT / DAY);
+  box(x0, 15.4 * U, bw, 3.2 * U, 1.6 * U, "#fff8e4", INK, 0.7 * U);
+  if (f > 0.01) box(x0 + 0.6 * U, 16 * U, (bw - 1.2 * U) * f, 2 * U, U, f > 0.2 ? "#2fbf83" : "#ff8a3d");
+}
+function dim() { btns = []; ctx.fillStyle = "rgba(59,31,20,.6)"; ctx.fillRect(0, 0, W, H); }
+function upIcon(u, x, m) {
+  if (u.k === "kettle") kettle(x - U, m + 5 * U, 0.85 * U, KCOL[Math.min(3, lv("kettle") + 1)]);
+  else if (u.k === "kettle2") { kettle(x - 3.4 * U, m + 3 * U, 0.7 * U, KCOL[0]); kettle(x + 3 * U, m + 6 * U, 0.7 * U, KCOL[1]); }
+  else if (u.k === "helper") person(x, m + 8 * U, 0.6 * U, HELPER, "happy", 0);
+  else if (u.k === "stall") stall(x, m + 7.4 * U, 0.2 * U, Math.min(2, lv("stall") + 1), 0, false);
+  else food(u.k, x, m, 0.75 * U);
+}
+function drawPanel() {
+  dim();
+  const two = W / U >= 120, cols = two ? 2 : 1, rows = Math.ceil(UPS.length / cols), pw = Math.min(W - 4 * U, (two ? 190 : 100) * U);
+  const rh = Math.min(22 * U, (H - 25 * U) / rows), ph = 18 * U + rows * rh + 3 * U, px = (W - pw) / 2, py = Math.max(2 * U, (H - ph) / 2), cw = (pw - 4 * U) / cols;
+  box(px, py, pw, ph, 6 * U, "#ffe9c4", INK, U);
+  coin(px + 8 * U, py + 9 * U, 4 * U); txt(String(coins), px + 14 * U, py + 9.3 * U, 6.5 * U, INK, "left", 18 * U);
+  txt(L.up, px + pw / 2, py + 9.3 * U, 7 * U, INK, "center", 32 * U);
+  button(px + pw - 27 * U, py + 3.5 * U, 24 * U, 11 * U, L.close, "#fff", togglePanel, 5 * U);
+  UPS.forEach((u, i) => {
+    const c = Math.floor(i / rows), r = i % rows, x = px + 3 * U + c * cw, y = py + 17 * U + r * rh, w = cw - 2 * U, h = rh - 2 * U, m = y + h / 2;
+    const cost = costOf(u), ok = canBuy(u), shake = wobble["u" + u.k] > 0 ? Math.sin(wobble["u" + u.k] * 50) * U : 0;
+    box(x, y, w, h, 4 * U, "#fff8e4", "#d9b27c", 0.6 * U); upIcon(u, x + 9.5 * U, m);
+    const bw = 22 * U, tw = w - bw - 23 * U, bx = x + w - bw - 2 * U + shake, bh = Math.min(12 * U, h - 4 * U), by = m - bh / 2;
+    txt(L.ups[u.k][0] + (u.cost.length > 1 && lv(u.k) ? `  ${lv(u.k)}/${u.cost.length}` : ""), x + 19 * U, m - 3.4 * U, 5 * U, INK, "left", tw);
+    txt(L.ups[u.k][1], x + 19 * U, m + 3.8 * U, 4 * U, "#7a4a22", "left", tw);
+    if (cost === undefined) { txt("✓ " + L.max, bx + bw / 2, m, 4.6 * U, "#1b7f55", "center", bw); return; }
+    box(bx, by + U, bw, bh, 4 * U, ok ? INK : "#b9a68c"); box(bx, by, bw, bh, 4 * U, ok ? "#ffd23f" : "#e6dac6", ok ? INK : "#b9a68c", 0.7 * U);
+    coin(bx + 5 * U, by + bh / 2, 2.7 * U); txt(String(cost), bx + 9.4 * U, by + bh * 0.54, 5 * U, ok ? INK : "#6b5a45", "left", bw - 11 * U);
+    btns.push({ x: bx - 2 * U - shake, y, w: bw + 4 * U, h, fn: () => buy(u) });
+  });
+}
+function card(h) {
+  dim(); const w = Math.min(W - 8 * U, 92 * U), x = (W - w) / 2, y = (H - h) / 2;
+  box(x, y, w, h, 7 * U, "#fff8e4", INK, 1.1 * U); return { x, y, w, mx: x + w / 2 };
+}
+function drawTitle(t) {
+  if (wide) txt(`${L.title} ${L.title2}`, W / 2, 15 * U, 17 * U, "#ffd23f", "center", W - 10 * U, INK);
+  else { txt(L.title, W / 2, 20 * U, 19 * U, "#ffd23f", "center", W - 8 * U, INK); txt(L.title2, W / 2, 37 * U, 14 * U, "#fff", "center", W - 8 * U, INK); }
+  const p = 1 + Math.sin(t * 4) * 0.03, bw = 50 * U * p, bh = 16 * U * p;
+  button(W / 2 - bw / 2, H - 28 * U - bh / 2, bw, bh, L.go, "#ffd23f", start, 9 * U);
+  txt(L.how, W / 2, H - 10 * U, 5.4 * U, "#fff", "center", W - 8 * U, INK);
+}
+function drawDone() {
+  const c = card(96 * U), hw = (c.w - 18 * U) / 2;
+  txt(L.over, c.mx, c.y + 13 * U, 10 * U, "#c2410c", "center", c.w - 10 * U);
+  [[L.earned, dayCoins], [L.served, served], [L.bestDay, bestDay]].forEach(([a, b], i) => {
+    const y = c.y + (29 + i * 12) * U; txt(a, c.x + 8 * U, y, 5.6 * U, INK, "left", c.w * 0.56);
+    txt(String(b), c.x + c.w - 8 * U, y, 8 * U, INK, "right", c.w * 0.22); if (i !== 1) coin(c.x + c.w * 0.67, y, 3 * U);
+  });
+  if (newBest) txt(`⭐ ${L.newBest} ⭐`, c.mx, c.y + 66 * U, 5.6 * U, "#c2410c", "center", c.w - 10 * U);
+  button(c.x + 6 * U, c.y + 75 * U, hw, 14 * U, L.up, "#fff", togglePanel, 6 * U);
+  button(c.x + 12 * U + hw, c.y + 75 * U, hw, 14 * U, L.next, "#ffd23f", () => { if (doneT > 1) start(); }, 6 * U);
+}
+function drawAway() {
+  const c = card(74 * U), s = `${away} ${L.coins}`;
+  txt(L.away, c.mx, c.y + 13 * U, 7 * U, INK, "center", c.w - 10 * U); txt(L.away2, c.mx, c.y + 23 * U, 6 * U, INK, "center", c.w - 10 * U);
+  txt(s, c.mx + 5 * U, c.y + 38 * U, 11 * U, "#c2410c", "center", c.w - 30 * U);
+  coin(c.mx - ctx.measureText(s).width / 2 - 2 * U, c.y + 37 * U, 4.6 * U);
+  button(c.mx - 22 * U, c.y + 54 * U, 44 * U, 13 * U, L.collect, "#ffd23f", collect, 6.5 * U);
+}
+
+// ---------- loop ----------
+function update(dt) {
+  for (const k in wobble) wobble[k] = Math.max(0, wobble[k] - dt);
+  msgT = Math.max(0, msgT - dt); coinPop = Math.max(0, coinPop - dt); upPop = Math.max(0, upPop - dt);
+  serveAnim = Math.max(0, serveAnim - dt); helpAnim = Math.max(0, helpAnim - dt); whistleT = Math.max(0, whistleT - dt);
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 50 * U * dt; p.life -= dt * 1.5; }
+  parts = parts.filter((p) => p.life > 0);
+  for (const f of floats) { f.y -= 9 * U * dt; f.life -= dt; }
+  floats = floats.filter((f) => f.life > 0);
+  if (state === "done") doneT += dt;
+  if (panel || away) return;                             // the day waits while a panel is open
+  const l = layout();
+  for (const c of cust) {
+    c.hop = Math.max(0, c.hop - dt * 1.6);
+    if (c.st === "leave") { c.lt += dt; if (c.lt > 0.9) c.x -= 42 * U * dt; continue; }
+    const d = l.cx0 + c.slot * l.gap - c.x, step = 75 * U * dt;
+    if (c.st === "wait" || Math.abs(d) <= step) { c.x += d; c.st = "wait"; } else c.x += Math.sign(d) * step;
+    if (c.st === "wait" && state === "play") { c.pat -= dt; if (c.pat <= 0) { leave(c, "sad", L.later); sfx.bye(); } }
+  }
+  cust = cust.filter((c) => c.x > -14 * U);
+  if (state !== "play") return;
+  dayT -= dt;
+  if (cups < maxCups()) {
+    brewT += dt * kettles() / BREW[lv("kettle")];
+    if (brewT >= 1) { brewT -= 1; cups++; if (cups === maxCups() && whistleT <= 0) { sfx.whistle(); whistleT = 6; } }
+  } else brewT = 0;
+  spawnT -= dt;
+  if (spawnT <= 0) spawnT = spawn() ? Math.max(2.6, 4.2 - day * 0.12) * (1 - lv("stall") * 0.12) * (0.8 + Math.random() * 0.4) : 0.6;
+  if (lv("helper")) {
+    helpT += dt;
+    if (helpT >= HELP_EVERY[lv("helper")]) {
+      const c = waiting().find((x) => x.st === "wait" && (!x.order.chai || cups > 0));
+      if (c) { helpT = 0; serve(c, true); }
+    }
+  }
+  saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+  if (dayT <= 0) { dayT = 0; finish(); }
+}
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)), t = now / 1000; last = now;
+  if (!paused) update(dt);
+
+  btns = [];
+  const l = layout(); drawScene(l, t);
+  for (const c of cust) {
+    const hop = c.hop > 0 ? Math.abs(Math.sin(c.hop * 9)) * 4 * U : 0;
+    person(c.x, l.feet - hop, U, c.look, c.mood === "calm" && c.pat / c.max < 0.25 ? "sad" : c.mood, t, c.st === "walk" || (c.st === "leave" && c.lt > 0.9));
+  }
+  for (const c of cust) {
+    if (c.st === "wait") bubble(c, l);
+    else if (c.st === "leave" && c.lt < 1.8) {
+      ctx.font = `${8 * U}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
+      ctx.fillText(c.mood === "happy" ? "😊" : "😔", c.x, l.feet - 35 * U);
+      txt(c.words, c.x, l.feet - 43 * U, 4.6 * U, "#fff", "center", 0, INK);
+    }
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life); circ(p.x, p.y, 1.2 * U, p.col); }
+  for (const f of floats) { ctx.globalAlpha = Math.min(1, f.life * 2); txt(f.s, f.x, f.y - 18 * U, 8 * U, "#ffd23f", "center", 0, INK); }
+  ctx.globalAlpha = 1;
+
+  if (state === "title") drawTitle(t);
+  else { drawCounter(l, t); drawHud(); }
+  if (msgT > 0 && state === "play") { ctx.globalAlpha = Math.min(1, msgT * 3); txt(msg, W / 2, l.top - U, 5.6 * U, "#fff", "center", W - 8 * U, INK); ctx.globalAlpha = 1; }
+  if (state === "done" && !panel) drawDone();
+  if (panel) drawPanel();
+  if (away) drawAway();
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(0, 0, W, H); txt("II", W / 2, H / 2, 20 * U, "#fff"); }
+
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  let hiddenAt = 0;
+  const pause = () => { if (paused) return; paused = true; hiddenAt = Date.now(); save(); };
+  const resume = () => { if (!paused) return; paused = false; if (loaded) giveAway(hiddenAt); };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = new URLSearchParams(location.search).get("lang");      // the arcade portal passes its language
+    L = /^(hi|mr)/i.test(q || navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else resume(); });
+    addEventListener("pagehide", () => { if (!paused) save(); });
+  }
+  requestAnimationFrame(frame);
+  const d = (await store.load()) || {};
+  coins = d.coins || 0; bestDay = d.bestDay || 0; day = d.day || 1;
+  for (const u of UPS) up[u.k] = Math.min(u.cost.length, (d.up && d.up[u.k]) || 0);
+  loaded = true;
+  if (d.savedAt) giveAway(d.savedAt);
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

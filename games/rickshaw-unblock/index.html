@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rickshaw Escape</title>
+<meta name="claude:search" content="Rickshaw Escape is a sliding traffic puzzle for children and families. Slide cars, buses and painted trucks out of the way so a cheerful auto-rickshaw can drive out of the jam, across sixty levels that can all be solved. Similar to classic sliding car and block puzzle games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#e0a878;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "rickshawunblock", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"); let ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Rickshaw", title2: "Escape", go: "PLAY", how: "Slide the cars and buses away|so the rickshaw can get out!", level: "Level", levels: "All levels", redo: "Restart", undo: "Undo", hint: "Hint", done: "Beep Beep! Free!", lab: "Level complete!", moves: "Moves", goal: "Goal", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 60 levels!", out: "Beep beep!" },
+  hi: { title: "रिक्शा", title2: "निकालो", go: "खेलो", how: "गाड़ियाँ और बसें सरकाओ|ताकि रिक्शा बाहर निकल सके!", level: "लेवल", levels: "सारे लेवल", redo: "फिर से", undo: "वापस", hint: "मदद", done: "पों पों! निकल गए!", lab: "लेवल पूरा!", moves: "चालें", goal: "लक्ष्य", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 60 लेवल!", out: "पों पों!" }
+};
+let L = TXT.en;
+
+// ---------- levels ---------- each is "fewest moves : the 6 x 6 road", A is the rickshaw. Every one was solved by computer first
+const JAMS = "2:CH....CHEEEBAA...B.FF....DDDGI....GI 2:.....B.EEEGB..AAG..FF...CHDDDICH...I 3:.B....IB..FFIAA.DHCGGGDHC.....EEE... 3:...CCC...G..AA.G..IIBBB.EE.FFH.DD..H 3:..FFDD.III.B.HAAGB.H..GBECC.G.E..... 3:...H.....HCCAA.I.....IFFEEDD..BBGG.. 4:.II.BBEEE.G..AA.G.FF.CD..H.CD..H.JJJ 4:GD..EEGD..FC.HAAFC.H..JJIIBB........ 4:JJFFGGIICCE.AAD.E...D.BB.H.....H.... 5:...CCC...FIJAA.FIJHG...DHG...DHGEEBB 5:HH.CC.IID...AAD.EGB...EGB..JF.B..JF. 5:.IIIHH.FFGGGAAJEDB.CJEDB.C...B...... 5:JC.EE.JC..B.IHAABDIH..BDIH.GGD...FFF 6:KK...IEEJJFIGAA.FIG...DDH..CCCH..BBB 6:EEEBBBCCGGKHIAA.KHI.D.JJ..D....FF... 6:C...HDC.FFHDAA.K.DBBBKEEG.J...G.J.II 7:.KK.....II.FAAHJBF..HJBGDDD.BGCCEE.. 7:...D.....DB.FAADBKF.EECKJ.GGCHJ..IIH 7:GGG.J...HHJK..AABKCC.DBIE..DBIE..DFF 8:.DDDBBIII.F.AA..F.K.EEHHK..JJJCCGG.. 8:IBJJFFIB..CEHBAACEHK..CD.K...DGG...D 8:K..DDDKCCH.JAAIHFJ..IBFG...B.G...BEE 9:.F.CCC.FIIIJAA.HBJ...HBG.EEHKG.DDDK. 9:D..CCCD.....FAAGIKF..GIKFEEHHHBBBJJ. 9:..CCEE..IIB.AA..B.GJJ.B.GH..FFGHKKDD 10:J.LLIIJBBBFFJAAGDC...GDCHH...KEE...K 10:DD.JCCGGGJEE..AABI.KKKBI..LLBF..HHHF 10:.KKKCC.FFDL.AA.DL..GGBJJ..HB.I..HEEI 11:JJLL..IEEEBBI.AAHKG..CHKG..CFFDD.C.. 11:D...IID.CCHHDAA.L.GGG.L.FFFKKB.EEJJB 11:H.JJICH...ICE.AALCEBBBL....GDDFF.GKK 12:....EJ....EJK.AAEDK..FFDICCGBBIHHGLL 12:.KKKCC..JJF..AAGFH.IIGFH..LDDE..LBBE 13:..DLL...DKGGAAFK...CF.J..CEEJBHHIIIB 13:..DKKF..D.LFAAC.LF..CIII.JJHGG.EEHBB 13:D.GGGHD.IIBHAA.EBH...ELL.JJFFF..CCKK 14:.....JF..GKJFAAGKDEIIIKDE.L.CCBBL.HH 14:KKHHHDIII.CDEAA.CDEFJJC.EFG...BBG.LL 15:FFFKIE.GGKIEAAC..B.JCHHB.JD...LLD... 15:LJ....LJIIDDAAH...E.HG..ECCGB.FFKKB. 16:.FGELL.FGE...AAE...JHHCC.JDDIKBB..IK 16:GLLBE.GHHBE.AADCEJ.KDC.J.KI..F.KI..F 17:KCCC.BKFF..BL.AA.JL.GEEJ..GDHHIIID.. 17:FLLIIIF..DJJKAAD.GKECC.GKE..HH.E..BB 18:JJKKLB..E.LBD.EAABDHHF.....FGGCC.III 18:FDJJ.BFD...BAAE..BG.ECCCG.E.I.HHH.I. 19:DDD.GCEEKKGCF..AAHF....HF.LIBBJJLI.. 19:H.FFLLHBBBG..IAAGD.ICCGD.I.EKKJJ.E.. 19:FK.BBBFK.DDIFKAALI.EEGLI..HGCCJJH... 19:JJ..B.DCCCB.DIAAB.FIL.GGFEL..K.EHHHK 20:LLL.BI....BIAAF.BGEEF..GDKCCCGDKJJHH 20:IHHCKFID.CKFID.AAFJJJE.....EGG...BB. 20:..G..FCCG..FJAA..FJIIBBBEEHHH.KKKDD. 21:BCCGF.BHHGF.AAK..DIIK..D..ELLLJJE... 21:J..K..J..KL.JAAHLIBBCHLI.FCGGE.FDD.E 21:HH..GICCC.GIKEAAGIKEF.DDJ.F.BBJLLL.. 22:JJJ.D.EE..D..FAAD.KFB.CCKLBIIH.LGGGH 22:HHCCCGIIF..GAAF..B..F..BJKK.D.JEE.D. 23:BB.HIC...HICG.AAIJG....JFFKEEJ..K.DD 23:I...EEI.FFB.AAJ.B.CCJGDDKKKG.H...G.H".split(" ").map((s) => { const [p, g] = s.split(":"); return { par: +p, g }; }), LEVELS = JAMS.length;
+function carsOf(g) { const o = []; for (let i = 0; i < 36; i++) { const c = g.charCodeAt(i) - 65; if (c < 0) continue; if (o[c]) { o[c].l++; if (i - o[c].i >= 6) o[c].v = 1; } else o[c] = { i, x: i % 6, y: Math.floor(i / 6), l: 1, v: 0 }; } return o; }
+function solve(c, s0) {                                               // shortest way out from here: list of [car, new place]
+  const key = (s) => s.join(""), from = new Map([[key(s0), null]]), q = [s0]; for (let h = 0; h < q.length; h++) { const s = q[h]; if (s[0] === 4) { const o = []; let k = key(s); while (from.get(k)) { const [pk, m] = from.get(k); o.unshift(m); k = pk; } return o; } const g = new Int8Array(36).fill(-1); c.forEach((p, i) => { for (let k = 0; k < p.l; k++) g[p.v ? (s[i] + k) * 6 + p.x : p.y * 6 + s[i] + k] = i; });
+    const pk = key(s), add = (i, n) => { const t = s.slice(); t[i] = n; const k = key(t); if (!from.has(k)) { from.set(k, [pk, [i, n]]); q.push(t); } }; c.forEach((p, i) => { const f = (k) => g[p.v ? k * 6 + p.x : p.y * 6 + k]; for (let k = s[i] - 1; k >= 0 && f(k) < 0; k--) add(i, k); for (let k = s[i] + 1; k + p.l <= 6 && f(k + p.l - 1) < 0; k++) add(i, k); }); } return null;
+}
+
+// ---------- game state ----------
+D.level = 1; D.g = null; D.st = {};
+let level = 1, cars = [], P = [], see = [], past = [], moves = 0, hints = 3, drag = null, tip = null, cur = 0, held = false, useKeys = false, page = 0, T = 14, bx = 0, by = 0, drive = 0;
+const wide = () => VW > 150, par = () => JAMS[level - 1].par, stars = () => (moves <= par() ? 3 : moves <= Math.ceil(par() * 1.6) + 1 ? 2 : 1);
+function fit() { T = wide() ? Math.min((VH - 45) / 6, (VW - 120) / 6.5) : Math.min((VW - 12) / 6, (VH - 68) / 6); bx = -T * 3 - (wide() ? 20 : 3); by = (wide() ? 28 : 27) + (wide() ? 0 : Math.max(0, VH - 68 - T * 6) * 0.35); }
+function start(n, g) { level = clamp(n, 1, LEVELS); cars = carsOf(JAMS[level - 1].g); P = cars.map((c) => (c.v ? c.y : c.x)); moves = 0; hints = 3; past = []; if (g && g.p.length === P.length) { P = g.p.slice(); moves = g.k; hints = g.h; } see = P.slice(); drag = tip = null; cur = 0; held = false; drive = 0; newBest = false; parts = []; pops = []; fit(); go("play"); tune([392, 523, 659], 0.09); }
+function keep() { D.g = { n: level, p: P, k: moves, h: hints }; save(); }
+function room(i) {                                                    // how far car i can slide: [smallest, largest] place
+  const used = new Set(), c = cars[i]; cars.forEach((p, j) => { if (j !== i) for (let k = 0; k < p.l; k++) used.add(p.v ? (P[j] + k) * 6 + p.x : p.y * 6 + P[j] + k); }); const f = (k) => used.has(c.v ? k * 6 + c.x : c.y * 6 + k); let a = P[i], b = P[i]; while (a > 0 && !f(a - 1)) a--; while (b + c.l < 6 && !f(b + c.l)) b++; return [a, b];
+}
+function slide(i, n) { if (n === P[i]) return; past.push(P.slice()); P[i] = n; moves++; tip = null; noise(0.12, 500, 0.06); tone(190, 0.08, "triangle", 0.12, 150); if (P[0] === 4) win(); else keep(); }
+function win() { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); D.st[level] = Math.max(D.st[level] || 0, stars()); newBest = level > D.best; if (newBest) D.best = level; D.g = null; save(); drag = null; held = false; go("win"); tone(440, 0.14, "square", 0.07, 0, 0.1); tone(440, 0.22, "square", 0.07, 0, 0.32); }
+function hint() { if (hints < 1 || tip) { tone(200, 0.06, "sine", 0.07); return; } const w = solve(cars, P); if (!w || !w.length) return; hints--; tip = { i: w[0][0], n: w[0][1] }; tune([784, 988], 0.09); keep(); }
+function undo() { if (!past.length) { tone(200, 0.06, "sine", 0.07); return; } P = past.pop(); moves = Math.max(0, moves - 1); tip = null; tone(560, 0.1, "sine", 0.1, 380); keep(); }
+
+// ---------- input ----------
+function press(id) {
+  if (id === "levels") { page = Math.floor((D.level - 1) / 20); go("levels"); } else if (id === "home") go("title"); else if (id === "prev") page = Math.max(0, page - 1); else if (id === "next") page = Math.min(2, page + 1); else if (id[0] === "#") start(+id.slice(1)); else if (state === "play") { if (id === "redo") { start(level); keep(); } else if (id === "undo") undo(); else if (id === "hint") hint(); } else if (id === "again") { if (level < LEVELS) start(level + 1); else press("levels"); } else if (id === "go") { if (D.g) start(D.g.n, D.g); else start(D.level); }
+}
+const carAt = (x, y) => { const c = Math.floor((x - bx) / T), r = Math.floor((y - by) / T); return cars.findIndex((p, i) => (p.v ? c === p.x && r >= P[i] && r < P[i] + p.l : r === p.y && c >= P[i] && c < P[i] + p.l)); };
+function down(x, y, e) { useKeys = false; if (state !== "play" || drag) return; const i = carAt(x, y); if (i < 0) return; const [a, b] = room(i); drag = { id: e.pointerId, i, a, b, s: cars[i].v ? y : x, from: P[i] }; cur = i; tone(300, 0.05, "sine", 0.08); }
+function move(x, y, e) { if (!drag || e.pointerId !== drag.id) return; const d = ((cars[drag.i].v ? y : x) - drag.s) / T, v = drag.from + d; see[drag.i] = clamp(v, drag.a, drag.b) + clamp((v - clamp(v, drag.a, drag.b)) * 0.1, -0.08, 0.08); }
+function up(e) { if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (state !== "play") return; if (e.type === "pointercancel") return; const n = clamp(Math.round(see[d.i]), d.a, d.b); if (n === P[d.i] && d.a === d.b) { say("🔒", bx + (cars[d.i].v ? cars[d.i].x + 0.5 : P[d.i] + cars[d.i].l / 2) * T, by + (cars[d.i].v ? P[d.i] + cars[d.i].l / 2 : cars[d.i].y + 0.5) * T, 8, "#fff"); } slide(d.i, n); }
+function key(k, on) {
+  if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title" || state === "levels") { if (ok) { if (D.g) start(D.g.n, D.g); else start(D.level); useKeys = true; } return; } if (state === "done") { if (ok && stT > 1) { press("again"); useKeys = true; } return; } if (state !== "play") return; useKeys = true; if (ok) { held = !held; tone(held ? 520 : 340, 0.06, "sine", 0.1); return; }
+  const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k, dx = n === "ArrowLeft" ? -1 : n === "ArrowRight" ? 1 : 0, dy = n === "ArrowUp" ? -1 : n === "ArrowDown" ? 1 : 0; if (held) { const s = cars[cur].v ? dy : dx, [a, b] = room(cur); if (s && P[cur] + s >= a && P[cur] + s <= b) slide(cur, P[cur] + s); return; }   // Enter holds a car, arrows slide it
+  const mid1 = (i) => (cars[i].v ? [cars[i].x + 0.5, P[i] + cars[i].l / 2] : [P[i] + cars[i].l / 2, cars[i].y + 0.5]), [mx, my] = mid1(cur); let b = -1, bd = 1e9; cars.forEach((_, i) => { const [x, y] = mid1(i), f = (x - mx) * dx + (y - my) * dy, g = Math.abs((x - mx) * dy) + Math.abs((y - my) * dx); if (i !== cur && f > 0.2 && f + g * 2 < bd) { bd = f + g * 2; b = i; } }); if (b >= 0) cur = b;
+}
+function update(dt) {
+  if (!cars.length || state === "title" || state === "levels") return; fit(); P.forEach((p, i) => { if (!drag || drag.i !== i) see[i] += (p - see[i]) * Math.min(1, dt * 16); });
+  if (state === "win") { if (stT > 0.45) { drive += dt * (3 + drive * 5); const x = bx + (4.1 + drive) * T; if (Math.random() < 0.6 && x < VW / 2) parts.push({ x, y: by + 2.75 * T, vx: -12, vy: -6, life: 0.7, r: 1.6, col: "rgba(255,255,255,.7)" }); } if (stT - dt < 0.5 && stT >= 0.5) { confetti(60); say(L.out, 0, by + T * 1.4, 12, "#ffe14d"); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } if (stT > 2.3) { go("done"); endRound(level); } }
+}
+
+// ---------- drawing ----------
+const PAINT = ["#ff5f6d", "#4c9bff", "#b06bff", "#ff9a3d", "#38c7b4", "#ff7ac0", "#8fce4a", "#5f74e8", "#e8607a", "#3fb0e0", "#c98a4a", "#9a7af0"];
+function rickshaw(s, t) {                                             // seen from above, facing right, two squares long, middle at 0,0
+  const w = s * 0.92, h = s * 0.36; for (const y of [-h * 0.98, h * 0.98]) box(-w * 0.72, y - s * 0.07, s * 0.3, s * 0.14, s * 0.05, INK); box(w * 0.74, -s * 0.08, s * 0.2, s * 0.16, s * 0.06, INK); ctx.beginPath(); ctx.moveTo(-w + s * 0.1, -h); ctx.lineTo(w * 0.3, -h); ctx.quadraticCurveTo(w * 0.95, -h * 0.85, w, 0); ctx.quadraticCurveTo(w * 0.95, h * 0.85, w * 0.3, h); ctx.lineTo(-w + s * 0.1, h); ctx.quadraticCurveTo(-w, h, -w, h - s * 0.1); ctx.lineTo(-w, -h + s * 0.1); ctx.quadraticCurveTo(-w, -h, -w + s * 0.1, -h); ctx.closePath(); ctx.fillStyle = "#2fae5c"; ctx.fill(); ctx.lineWidth = s * 0.06; ctx.strokeStyle = INK; ctx.stroke();
+  box(-w * 0.86, -h * 0.82, w * 1.06, h * 1.64, s * 0.12, "#ffd42e", INK, s * 0.045); for (let i = 0; i < 3; i++) path([[-w * 0.62 + i * w * 0.3, -h * 0.6], [-w * 0.62 + i * w * 0.3, h * 0.6]], "#e8a81e", s * 0.045); ctx.beginPath(); ctx.moveTo(w * 0.28, -h * 0.74); ctx.quadraticCurveTo(w * 0.74, -h * 0.6, w * 0.78, 0); ctx.quadraticCurveTo(w * 0.74, h * 0.6, w * 0.28, h * 0.74); ctx.closePath(); ctx.fillStyle = "#c8f1ff"; ctx.fill(); ctx.lineWidth = s * 0.04; ctx.stroke();
+  const bl = t % 3 < 0.12 ? 0.15 : 1; for (const y of [-h * 0.34, h * 0.34]) { ctx.save(); ctx.translate(w * 0.48, y); ctx.scale(bl, 1); circ(0, 0, s * 0.105, "#fff"); circ(s * 0.035, 0, s * 0.062, INK); ctx.restore(); } for (const y of [-h * 0.55, h * 0.55]) circ(w * 0.86, y, s * 0.05, "#fff6a8");
+}
+function vehicle(i, s, l) {                                           // any other car, bus or truck, facing right, middle at 0,0
+  const c = PAINT[i % PAINT.length], w = (l / 2 - 0.07) * s, h = s * 0.385, dk = mix(c, "#201a4a", 0.3), lt = mix(c, "#ffffff", 0.45); for (const x of [-w * 0.6, w * 0.6]) for (const y of [-h, h]) box(x - s * 0.15, y - s * 0.06, s * 0.3, s * 0.12, s * 0.04, INK);
+  if (l < 3) { box(-w, -h, w * 2, h * 2, s * 0.24, c, INK, s * 0.06); box(-w * 0.62, -h * 0.76, w * 1.2, h * 1.52, s * 0.16, "#c8f1ff", INK, s * 0.04); box(-w * 0.4, -h * 0.76, w * 0.68, h * 1.52, s * 0.08, lt, INK, s * 0.04); if (i % 3 === 1) { box(-w * 0.3, -h * 0.22, w * 0.5, h * 0.44, s * 0.05, "#ffe14d", INK, s * 0.03); } else if (i % 3 === 2) { box(-w * 0.95, -h * 0.16, w * 1.9, h * 0.32, 0.1, "rgba(255,255,255,.75)"); } }
+  else if (i % 2) { box(-w, -h, w * 2, h * 2, s * 0.13, c, INK, s * 0.06); box(-w * 0.9, -h * 0.72, w * 1.62, h * 1.44, s * 0.1, lt); for (let k = 0; k < 3; k++) box(-w * 0.76 + k * w * 0.5, -h * 0.42, w * 0.32, h * 0.84, s * 0.06, dk); box(w * 0.78, -h * 0.78, w * 0.14, h * 1.56, s * 0.05, "#c8f1ff", INK, s * 0.035); }
+  else { box(w * 0.42, -h * 0.9, w * 0.58, h * 1.8, s * 0.14, c, INK, s * 0.06); box(w * 0.7, -h * 0.7, w * 0.17, h * 1.4, s * 0.05, "#c8f1ff", INK, s * 0.035); box(-w, -h, w * 1.4, h * 2, s * 0.06, "#d99a5a", INK, s * 0.06); box(-w * 0.92, -h * 0.82, w * 1.24, h * 1.64, s * 0.04, "#f6d9a8"); for (let k = 0; k < 3; k++) for (const y of [-h * 0.38, h * 0.38]) { const x = -w * 0.7 + k * w * 0.4; for (let p = 0; p < 5; p++) circ(x + Math.cos(p * 1.257) * s * 0.07, y + Math.sin(p * 1.257) * s * 0.07, s * 0.05, (k + (y > 0)) % 2 ? "#ff5f8a" : "#ff9a3d"); circ(x, y, s * 0.045, "#ffe14d"); } }
+  for (const y of [-h * 0.62, h * 0.62]) { circ(w * 0.96, y, s * 0.05, "#fff6a8"); circ(-w * 0.97, y, s * 0.04, "#ff3b4e"); }
+}
+function drawBack(t) {
+  const k = Math.floor((level - 1) / 20) % 3, S = [["#ffd08a", "#ffb0a0"], ["#8fdcff", "#d0f4ff"], ["#5a4fb0", "#d080b8"]][k], g = ["#e0a878", "#9fd080", "#6a5aa8"][k]; sky([S[0], S[1], g, g]); const gy = VH * 0.3; for (let i = 0; i < Math.ceil(VW / 17) + 1; i++) { const x = -VW / 2 + i * 17 - 4, h = 14 + hash(i + k * 9) * 22, c = mix(["#ff9a7a", "#7ab8e8", "#8a6ad0"][k], ["#ffd890", "#b8e0c8", "#e090c0"][k], hash(i + 3)); box(x, gy - h, 15.5, h + 4, 1.5, c); for (let a = 0; a < 2; a++) for (let b = 0; b < Math.floor(h / 8); b++) box(x + 3 + a * 6, gy - h + 3 + b * 7, 3.4, 3.8, 0.8, k === 2 && hash(i * 9 + a + b * 3) > 0.4 ? "#ffe98a" : "rgba(255,255,255,.55)"); } ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, gy, VW + 2, VH); for (let i = 0; i < 8; i++) for (let j = 0; j < Math.ceil(VW / 18) + 1; j++) box(-VW / 2 + j * 18 - (i % 2) * 9, gy + 3 + i * 14.5, 16.6, 13, 1.5, "rgba(255,255,255,.09)");
+}
+function drawRoad(t) {
+  const s = T * 6, y2 = by + 2 * T; box(bx - 3, by - 1.4, s + 6, s + 6, 5, INK); box(bx - 3, by - 3, s + 6, s + 6, 5, "#f2e6d0", INK, 1.2); ctx.fillStyle = "#6a6f8c"; ctx.fillRect(bx + s - 1, y2 + 0.5, VW, T - 1); ctx.fillStyle = INK; ctx.fillRect(bx + s + 2.4, y2 - 0.9, VW, 1.2); ctx.fillRect(bx + s + 2.4, y2 + T - 0.4, VW, 1.2); box(bx, by, s, s, 2, "#6a6f8c"); ctx.fillStyle = "#6a6f8c"; ctx.fillRect(bx + s - 2, y2 + 0.3, 6, T - 0.7);
+  for (let i = 0; i < 36; i++) box(bx + (i % 6) * T + T * 0.06, by + Math.floor(i / 6) * T + T * 0.06, T * 0.88, T * 0.88, T * 0.12, "rgba(255,255,255,.07)"); for (let i = 0; i < 3; i++) { const x = bx + s + 1 + ((t * 6 + i * 4) % 12), a = 1 - Math.abs(((t * 6 + i * 4) % 12) / 6 - 1); if (x > VW / 2 - 1) continue; ctx.globalAlpha = a; path([[x - 1.4, y2 + T * 0.32], [x + 1.4, y2 + T * 0.5], [x - 1.4, y2 + T * 0.68]], "#ffe14d", 1.3); } ctx.globalAlpha = 1;
+  if (tip && state === "play") { const c = cars[tip.i], a = 0.45 + Math.sin(t * 7) * 0.25; ctx.globalAlpha = a; box(bx + (c.v ? c.x : tip.n) * T + 0.6, by + (c.v ? tip.n : c.y) * T + 0.6, (c.v ? 1 : c.l) * T - 1.2, (c.v ? c.l : 1) * T - 1.2, T * 0.2, "#8ff0ff"); ctx.globalAlpha = 1; }
+  cars.forEach((c, i) => { const p = see[i] + (i ? 0 : drive), cx = bx + (c.v ? c.x + 0.5 : p + c.l / 2) * T, cy = by + (c.v ? p + c.l / 2 : c.y + 0.5) * T, hot = drag && drag.i === i || (useKeys && held && cur === i), sh = tip && tip.i === i ? Math.sin(t * 22) * 0.35 : 0; ctx.save(); ctx.translate(cx + sh, cy); if (c.v) ctx.rotate(-Math.PI / 2); ctx.save(); ctx.translate(c.v ? -T * 0.06 : 0, T * 0.06); ctx.globalAlpha = 0.25; box(-c.l * T / 2 + T * 0.06, -T * 0.4, c.l * T - T * 0.12, T * 0.84, T * 0.2, "#000"); ctx.restore(); if (hot) ctx.scale(1.05, 1.05); if (i) vehicle(i, T, c.l); else rickshaw(T, t); ctx.restore();
+    if (useKeys && cur === i && state === "play") { rr(bx + (c.v ? c.x : p) * T + 0.4, by + (c.v ? p : c.y) * T + 0.4, (c.v ? 1 : c.l) * T - 0.8, (c.v ? c.l : 1) * T - 0.8, T * 0.22); ctx.lineWidth = 1.4; ctx.strokeStyle = held ? "#ffe14d" : "#fff"; ctx.stroke(); } });
+}
+function stars3(x, y, r, n) { for (let i = 0; i < 3; i++) star(x + (i - 1) * r * 2.2, y, r, i < n ? "#ffd83d" : "rgba(255,255,255,.55)", INK, r * 0.22); }
+function drawHud() {
+  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, -3, 12, 11.5, "#ffe14d", "center", 46, INK); txt(`${L.moves}: ${moves}`, VW / 2 - 4, 9, 5.6, "#fff", "right", 27, INK); txt(`${L.goal}: ${par()}`, VW / 2 - 4, 16.5, 5.6, "#bff5c8", "right", 27, INK);
+  const B = [["undo", `↩ ${L.undo}`, "#ffd23f", past.length], ["redo", `⟳ ${L.redo}`, "#fff", moves], ["hint", `💡 ${L.hint} ${hints}`, "#9ff0ff", hints]]; B.forEach(([id, s, c, on], i) => { ctx.globalAlpha = on ? 1 : 0.5; if (wide()) button(id, Math.min(VW / 2 - 25, bx + T * 6 + 42), (i ? VH * 0.6 : by + T * 1) + (i > 1 ? 20 : 0), 44, 15, s, c); else button(id, (i - 1) * 32.4, VH - 13, 31, 14, s, c); ctx.globalAlpha = 1; });
+}
+function drawLevels() {
+  txt(L.levels, 2, 14, 11, "#ffe14d", "center", 60, INK); button("home", -VW / 2 + 11, 13, 15, 12, "✕", "#fff"); const n = wide() ? 5 : 4, rows = 20 / n, g = Math.min(26, (VH - 52) / rows), gx = wide() ? 28 : 23.5; for (let i = 0; i < 20; i++) { const k = page * 20 + i + 1, x = (i % n - (n - 1) / 2) * gx, y = 30 + g / 2 + Math.floor(i / n) * g; if (k <= D.level) { button("#" + k, x, y - 2, gx - 3, Math.min(15, g - 8), String(k), k === D.level ? "#ffd23f" : "#9ff0b8"); if (D.st[k]) stars3(x, y + Math.min(15, g - 8) / 2 + 1.4, 2.1, D.st[k]); } else { const h = Math.min(15, g - 8); box(x - gx / 2 + 1.5, y - 2 - h / 2, gx - 3, h, 4, "rgba(29,26,74,.4)"); txt(String(k), x, y - 2, 6.5, "rgba(255,255,255,.8)"); } }
+  const y = 30 + g * rows + 9; if (page) button("prev", -26, y, 18, 12, "◀", "#fff"); txt(`${page * 20 + 1}–${page * 20 + 20}`, 0, y, 7.6, "#fff", "center", 30, INK); if (page < 2) button("next", 26, y, 18, 12, "▶", "#fff");
+}
+function help(y) { const p = L.how.split("|"); if (!wide()) p.forEach((q, i) => txt(q, 0, y + i * 7.4, 6, "#fff", "center", VW - 6, INK)); else txt(p.join(" "), 0, y, 6, "#fff", "center", VW - 6, INK); }
+function drawTitle(t) {
+  const w = wide(), hi = L === TXT.hi, q = VH * 0.11 + (hi && !w ? 4 : 0); if (w) txt(`${L.title} ${L.title2}`, 0, q, 20, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 21, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + (hi ? 25 : 20), 21, "#fff", "center", VW - 8, INK); }
+  const b = VH * (w ? 0.74 : 0.755), y0 = q + (w ? 17 : hi ? 42 : 35), hh = b - 14 - y0, s = Math.min(hh / 3, w ? 22 : 22), yy = y0 + (hh - s * 3) / 2, k = t % 5, u = clamp((k - 0.6) * 2.5, 0, 1), go1 = k > 1.4 ? Math.pow(k - 1.4, 2) * 26 : 0; ctx.fillStyle = "#6a6f8c"; ctx.fillRect(-VW / 2 - 1, yy, VW + 2, s * 3); ctx.fillStyle = INK; ctx.fillRect(-VW / 2 - 1, yy - 1.4, VW + 2, 1.6); ctx.fillRect(-VW / 2 - 1, yy + s * 3, VW + 2, 1.6); for (let i = -10; i < 11; i++) for (const r of [1, 2]) box(i * 16 - 4, yy + s * r - 0.6, 8, 1.2, 0.5, "rgba(255,255,255,.4)");
+  const V = (i, l, x, y, v) => { ctx.save(); ctx.translate(x, y); if (v) ctx.rotate(-Math.PI / 2); vehicle(i, s, l); ctx.restore(); }; V(5, 3, -s * 0.9, yy + s * 0.5); V(2, 2, s * 1.25, yy + s * (2 - u * 1.02), 1); V(4, 3, -s * 0.95, yy + s * 2.5); if (w) { V(3, 3, s * 3.2, yy + s * 0.5); V(1, 2, s * 3.6, yy + s * 2.5); V(8, 2, -s * 4, yy + s * 2.5); } ctx.save(); ctx.translate(-s * 0.8 + go1, yy + s * 1.5 + (k > 1.4 ? Math.sin(t * 30) * 0.2 : 0)); rickshaw(s, t); ctx.restore();
+  const p = 1 + Math.sin(t * 4) * 0.03, n = D.g ? D.g.n : D.level, more = D.level > 1; button("go", 0, b, 60 * p, 17 * p, n > 1 || D.g ? `${L.level} ${n}` : L.go); if (more) button("levels", 0, b + 18, 46, 11.5, L.levels, "#fff"); help(b + (more ? 30.5 : 16));
+}
+function draw(t) { drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawRoad(t); if (state === "play") { drawHud(); if (level < 3 && !moves) help(wide() ? VH - 4.6 : Math.min(VH - 33, by + T * 6 + 12)); } else txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); drawParts(); drawPops(); if (state === "done") { const n = stars(); finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.moves}: ${moves}`], ["⭐", `${n}/3`]]); } }
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

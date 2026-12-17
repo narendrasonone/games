@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>2048 Laddoo</title>
+<meta name="claude:search" content="2048 Laddoo is a sweet number merging puzzle for children. Swipe to slide smiling Indian sweets and join two that match, from 2 and 4 up to the royal 2048 laddoo. With undo and English and Hindi text. Similar to classic number merging puzzle games.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#c8456b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "laddoo2048", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "2048", title2: "Laddoo", go: "PLAY", cont: "CONTINUE", fresh: "New game", how: "Swipe to slide. Join two that match!", best: "Best", pts: "points", big: "Biggest", undo: "Undo", made: "New sweet!", win: "2048! You did it!", more: "Keep going!", stuck: "No more moves!", use: "Undo and try again?", end: "Finish", done: "Sweet Success!", newBest: "New best score!", again: "Play again" },
+  hi: { title: "2048", title2: "लड्डू", go: "खेलो", cont: "जारी रखो", fresh: "नया खेल", how: "उँगली फिराओ। एक जैसे दो लड्डू जोड़ो!", best: "सर्वश्रेष्ठ", pts: "अंक", big: "सबसे बड़ा", undo: "वापस", made: "नई मिठाई!", win: "2048! कर दिखाया!", more: "खेलते रहो!", stuck: "अब कोई चाल नहीं!", use: "वापस जाकर फिर कोशिश करो?", end: "समाप्त", done: "मीठी जीत!", newBest: "नया रिकॉर्ड!", again: "फिर से खेलो" }
+};
+let L = TXT.en;
+
+// ---------- sweets ---------- colour, light, dark for 2, 4, 8 ... 2048 and above
+const SW = [["#ffd76a", "#fff0b8", "#e0a92e"], ["#ffb347", "#ffdca0", "#d98518"], ["#ff8a3d", "#ffc196", "#d1601a"], ["#ff5f57", "#ffaaa2", "#cc342f"], ["#ff5c9a", "#ffb0cf", "#cf2f70"], ["#b565e8", "#dfb5fa", "#8637bd"], ["#5f7cf5", "#b2c1ff", "#3550c9"], ["#2fa8e0", "#a2def8", "#137bb0"], ["#1fb895", "#96ecd6", "#0e8569"], ["#6cbf3c", "#c4f09f", "#47921d"], ["#ffc400", "#fff2a6", "#d08f00"], ["#8a5a3c", "#d0a283", "#5f3820"], ["#4b4488", "#a59de0", "#2d2760"]];
+const N = 4, UNDOS = 3, SLIDE = 0.1;
+
+// ---------- game state ----------
+let tiles = [], score = 0, shown = 0, big = 2, undos = UNDOS, past = [], won = false, anim = 1, wait = null, bump = [0, 0], bumpT = 0, dirty = 0, moves = 0, sw = null;
+let C = 23, BX = -47, BY = 40, wide = false;
+function fit() { wide = VW > 160; const B = wide ? Math.min(VH - 36, 128) : Math.min(VW - 7, VH - 68, 112); C = B / N; BX = -B / 2; BY = wide ? 23 : 29 + Math.max(0, (VH - 29 - B - 36) * 0.4); }
+const at4 = (r, c) => tiles.find((t) => !t.gone && t.r === r && t.c === c);
+const values = () => { const g = Array(N * N).fill(0); for (const t of tiles) if (!t.gone) g[t.r * N + t.c] = t.v; return g; };
+const tile = (r, c, v, d) => ({ r, c, or: r, oc: c, v, pop: -(d || 0), gone: false, joy: 0 });
+function load(g) { tiles = []; g.forEach((v, i) => { if (v) tiles.push(tile(Math.floor(i / N), i % N, v)); }); anim = 1; }
+function spawn(d) { const f = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!at4(r, c)) f.push([r, c]); if (f.length) { const [r, c] = any(f); tiles.push(tile(r, c, Math.random() < 0.9 ? 2 : 4, d)); } }
+const canMove = () => { const g = values(); return g.some((v, i) => !v || (i % N < N - 1 && g[i + 1] === v) || (i < N * (N - 1) && g[i + N] === v)); };
+function start(resume) {
+  parts = []; pops = []; past = []; wait = null; newBest = false; moves = 0; const g = D.g; if (resume && g && Array.isArray(g.b) && g.b.length === 16 && g.b.some(Boolean)) { load(g.b.map((v) => (v > 1 && Number.isInteger(Math.log2(v)) ? v : 0))); score = g.s || 0; undos = g.u || 0; won = !!g.w; moves = 1; } else { tiles = []; score = 0; undos = UNDOS; won = false; spawn(0); spawn(0.15); }
+  big = Math.max(...values()); shown = score; keep(); go("play"); tune([392, 523, 659], 0.09); if (!canMove()) stuck();
+}
+function keep() { D.g = { b: values(), s: score, u: undos, w: won }; dirty = 1; }
+function slide(dx, dy) {
+  if (state !== "play") return; if (anim < 1) { wait = [dx, dy]; return; } settle(); const before = values(), s0 = score, idx = [0, 1, 2, 3]; let moved = false, made = [], gain = 0; for (const t of tiles) { t.or = t.r; t.oc = t.c; }
+  const rs = dy > 0 ? idx.slice().reverse() : idx, cs = dx > 0 ? idx.slice().reverse() : idx; for (const r of rs) for (const c of cs) {
+    const t = at4(r, c); if (!t) continue; let y = r, x = c; for (;;) { const a = y + dy, b = x + dx; if (a < 0 || b < 0 || a >= N || b >= N) break; const o = at4(a, b); if (!o) { y = a; x = b; continue; } if (o.v === t.v && !o.fresh) { o.gone = t.gone = true; o.end = t.end = true; t.r = a; t.c = b; const m = tile(a, b, t.v * 2, SLIDE); m.fresh = true; m.joy = 1; tiles.push(m); made.push(m); gain += m.v; } break; }
+    if (!t.gone && (y !== r || x !== c)) { t.r = y; t.c = x; moved = true; } else if (t.gone) moved = true;
+  }
+  for (const t of tiles) t.fresh = false; if (!moved) { bump = [dx, dy]; bumpT = 1; tone(170, 0.06, "sine", 0.08, 140); return; }
+  past.push([before, s0]); if (past.length > 8) past.shift(); moves++; anim = 0; score += gain; spawn(SLIDE); noise(0.06, 900, 0.05); const top = made.reduce((a, m) => Math.max(a, m.v), 0); if (top) tone(260 * Math.pow(1.122, Math.log2(top)), 0.16, "triangle", 0.18, 260 * Math.pow(1.122, Math.log2(top)) * 1.5, SLIDE);
+  for (const m of made) { const [x, y] = mid(m.r, m.c), k = look(m.v); burst(x, y, [k[0], k[1], "#fff"], m.v >= 64 ? 14 : 7, 24); } if (gain) say(`+${gain}`, wide ? 44 : 0, wide ? 17 : BY - 3, 8, "#fff");
+  if (top > big) { big = top; if (top === 2048 && !won) { won = true; confetti(70); say(L.win, BX + C * 2, BY + C * 1.6, 13, "#ffe14d"); say(L.more, BX + C * 2, BY + C * 2.6, 9, "#fff"); tune([523, 659, 784, 1047, 784, 1047, 1319], 0.11, 0.3); } else if (top >= 64) { say(`${L.made} ${top}`, BX + C * 2, BY + C * 2, 11, "#ffe14d"); confetti(18); tune([659, 784, 1047], 0.08, 0.22); } }
+  keep(); if (!canMove()) stuck();
+}
+function settle() { tiles = tiles.filter((t) => !t.gone); }
+function stuck() { go("stuck"); tone(400, 0.4, "sine", 0.13, 200, 0.2); }
+function undo() { if (!undos || !past.length || (state !== "play" && state !== "stuck")) { tone(200, 0.07, "sine", 0.08); return; } const [g, s] = past.pop(); undos--; load(g); score = s; wait = null; pops = []; if (state === "stuck") go("play"); keep(); tone(620, 0.16, "sine", 0.12, 360); }
+function finish() { D.g = null; go("done"); newBest = score > D.best; if (newBest) D.best = score; confetti(44); tune([523, 659, 784, 659, 784, 1047], 0.14, 0.28); endRound(score); }
+
+// ---------- input ----------
+function press(id) { if (id === "undo") undo(); else if (id === "end") finish(); else start(id === "go" && D.g); }
+function down(x, y, e) { if (state === "play" && !sw) sw = { x, y, id: e.pointerId }; }
+function move(x, y, e) { if (!sw || e.pointerId !== sw.id) return; const dx = x - sw.x, dy = y - sw.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return; sw = { id: sw.id, x: 1e9, y: 1e9, used: true }; if (Math.abs(dx) > Math.abs(dy)) slide(Math.sign(dx), 0); else slide(0, Math.sign(dy)); sw = null; }
+function up() { sw = null; }
+function key(k, on) {
+  if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title" || (state === "done" && stT > 1)) { if (ok) start(state === "title" && D.g); return; } if (state === "stuck") { if (ok && stT > 0.6) { if (undos && past.length && k === " ") undo(); else finish(); } return; }
+  const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k; if (n === "ArrowLeft") slide(-1, 0); else if (n === "ArrowRight") slide(1, 0); else if (n === "ArrowUp") slide(0, -1); else if (n === "ArrowDown") slide(0, 1);
+}
+function update(dt) {
+  fit(); shown += (score - shown) * Math.min(1, dt * 10); if (Math.abs(score - shown) < 0.6) shown = score; bumpT = Math.max(0, bumpT - dt * 7); if (anim < 1) { anim = Math.min(1, anim + dt / SLIDE); if (anim >= 1) { settle(); for (const t of tiles) { t.or = t.r; t.oc = t.c; } if (wait) { const w = wait; wait = null; slide(...w); } } } for (const t of tiles) { if (t.pop < 1) t.pop = t.pop < 0 ? Math.min(0, t.pop + dt) : Math.min(1, t.pop + dt * 6); t.joy = Math.max(0, t.joy - dt * 0.9); }
+  if (dirty && (dirty += dt) > 2) { dirty = 0; save(); } if (state === "stuck" && stT > 1.4 && !(undos && past.length)) finish();
+}
+
+// ---------- drawing ----------
+const look = (v) => SW[Math.min(SW.length - 1, Math.max(0, Math.round(Math.log2(v)) - 1))];
+const mid = (r, c) => [BX + (c + 0.5) * C, BY + (r + 0.5) * C];
+function sweet(x, y, s, v, t, joy) {                                  // a smiling laddoo with its number
+  const [c, hi, lo] = look(v), r = s * 0.43, n = Math.round(Math.log2(v)); if (n >= 11) for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * 0.628; circ(x + Math.cos(a) * r * 1.04, y + Math.sin(a) * r * 1.04, r * 0.1, "#fff6c0"); }
+  circ(x, y, r + s * 0.035, INK); circ(x, y, r, lo); circ(x, y - r * 0.05, r * 0.94, c); for (let i = 0; i < 11; i++) { const a = i * 2.4 + n, d = r * (0.5 + hash(i + n * 3) * 0.36); circ(x + Math.cos(a) * d, y + Math.sin(a) * d - r * 0.04, r * 0.085, i % 3 ? hi : lo); } oval(x - r * 0.42, y - r * 0.6, r * 0.24, r * 0.12, "rgba(255,255,255,.75)", -0.6);
+  if (n >= 5) for (let i = 0; i < Math.min(5, n - 4); i++) { const k = Math.min(5, n - 4), a = -Math.PI / 2 + (i - (k - 1) / 2) * 0.42; oval(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, r * 0.12, r * 0.07, i % 2 ? "#fff2c4" : "#8fdc6a", a); }   // nuts on top of the bigger sweets
+  const ey = y - r * 0.36, b = Math.sin(t * 1.7 + n * 2.1 + x) > 0.985; for (const d of [-1, 1]) { if (joy > 0.2 || b) arc(x + d * r * 0.3, ey + r * 0.04, r * 0.11, Math.PI * 1.1, Math.PI * 1.9, INK, r * 0.07); else { circ(x + d * r * 0.3, ey, r * 0.14, "#fff"); circ(x + d * r * 0.3, ey + r * 0.01, r * 0.085, INK); } } arc(x, ey + r * 0.1, r * 0.13, 0.3, Math.PI - 0.3, INK, r * 0.06);
+  const str = String(v); txt(str, x, y + r * 0.42, r * (str.length > 3 ? 0.66 : str.length > 2 ? 0.78 : 0.92), "#fff", "center", r * 1.75, INK);
+}
+function drawBack(t) { sky(["#ff9eb5", "#e8628a", "#b23a6f"]); for (let i = 0; i < 16; i++) { const x = (hash(i + 3) - 0.5) * VW * 1.05, y = ((hash(i + 31) * 240 + t * (1.5 + hash(i) * 3)) % (VH + 24)) - 12, s = 5 + hash(i + 9) * 7; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.1 + i); for (let k = 0; k < 6; k++) oval(Math.cos(k * 1.047) * s * 0.6, Math.sin(k * 1.047) * s * 0.6, s * 0.42, s * 0.2, "rgba(255,255,255,.1)", k * 1.047); ctx.restore(); } }
+function drawBoard(t) {
+  const B = C * N, o = Math.sin(bumpT * Math.PI) * 1.5; ctx.save(); ctx.translate(bump[0] * o, bump[1] * o); box(BX - 2.6, BY - 1.6, B + 5.2, B + 5.6, 6, INK); box(BX - 2.2, BY - 2.2, B + 4.4, B + 4.4, 5.6, "#ffe3a8", INK, 1); rr(BX - 0.4, BY - 0.4, B + 0.8, B + 0.8, 4); ctx.fillStyle = "#c98a52"; ctx.fill(); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const [x, y] = mid(r, c); box(x - C * 0.46, y - C * 0.46, C * 0.92, C * 0.92, C * 0.2, "#dba56c"); circ(x, y, C * 0.36, "#d19a5f"); }
+  const e = anim < 1 ? 1 - Math.pow(1 - anim, 2) : 1; for (const k of tiles.filter((k) => k.gone).concat(tiles.filter((k) => !k.gone))) { if (k.pop < 0) continue; const [x0, y0] = mid(k.or, k.oc), [x1, y1] = mid(k.r, k.c), x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e, z = k.joy > 0 ? 1 + Math.sin(Math.min(1, k.pop) * Math.PI) * 0.18 : k.pop; if (z > 0.02) sweet(x, y, C * z, k.v, t, k.joy); } ctx.restore();
+}
+function drawHud() {
+  const B = C * N; if (wide) { txt(String(Math.round(shown)), 0, 11, 15, "#fff", "center", 60, INK); star(BX - 46, BY + 14, 6, "#ffd23f", INK, 1); txt(String(D.best), BX - 37, BY + 14.4, 9, "#fff", "left", 32, INK); sweet(BX - 35, BY + 44, 34, big, 1, 0); txt(L.big, BX - 35, BY + 66, 6.4, "#fff", "center", 50, INK); undoBtn(-BX + 34, BY + B / 2, 48, 17); }
+  else { const y = 13; txt(String(Math.round(shown)), 0, y, 15, "#fff", "center", 40, INK); star(BX + 4, y - 0.4, 4.4, "#ffd23f", INK, 0.9); txt(String(D.best), BX + 10, y, 7.4, "#fff", "left", 22, INK); undoBtn(0, BY + B + 15, 46, 14); }
+}
+function undoBtn(x, y, w, h) { const on = undos && past.length; ctx.globalAlpha = on ? 1 : 0.55; button("undo", x, y, w, h, `↩ ${L.undo} ${undos}`, on ? "#ffd23f" : "#e8dcc8"); ctx.globalAlpha = 1; }
+function drawStuck() { const k = Math.min(1, stT * 3); ctx.globalAlpha = k * 0.55; ctx.fillStyle = "#141040"; ctx.fillRect(-VW / 2, 0, VW, VH); ctx.globalAlpha = k; const y = VH / 2; txt(L.stuck, 0, y - 24, 12, "#fff", "center", VW - 10, INK); if (undos && past.length) { btns = []; txt(L.use, 0, y - 10, 7, "#ffe14d", "center", VW - 12, INK); button("undo", 0, y + 7, 58, 16, `↩ ${L.undo} (${undos})`); button("end", 0, y + 28, 46, 13, L.end, "#fff"); } ctx.globalAlpha = 1; }
+function drawTitle(t) {
+  const q = VH * 0.11, w = VW > 150; if (w) txt(`${L.title} ${L.title2}`, 0, q, 21, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 27, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + (L === TXT.hi ? 26 : 23), 22, "#fff", "center", VW - 8, INK); }
+  const y = VH * (w ? 0.45 : 0.53), s = w ? 48 : Math.min(54, VH * 0.25), b = VH * (w ? 0.73 : 0.75), j = (i) => -Math.abs(Math.sin(t * 2.4 + i)) * 3; if (w) { sweet(-104, y + 8 + j(1), 34, 8, t, 0); sweet(-62, y + 5 + j(2), 40, 64, t, 0); sweet(62, y + 5 + j(3), 40, 256, t, 0); sweet(104, y + 8 + j(4), 34, 32, t, 0); } else { sweet(-34, y - 14 + j(1), 26, 8, t, 0); sweet(34, y - 14 + j(3), 26, 64, t, 0); sweet(-33, y + 13 + j(4), 23, 4, t, 0); sweet(33, y + 13 + j(2), 23, 256, t, 0); } sweet(0, y + j(0), s, 2048, t, 1);
+  const p = 1 + Math.sin(t * 4) * 0.03; button("go", 0, b, 60 * p, 17 * p, D.g ? L.cont : L.go); if (D.g) button("new", 0, b + 18, 46, 11.5, L.fresh, "#fff"); const h = b + (D.g ? 30.5 : 15.5); txt(L.how, 0, h, 6, "#fff", "center", VW - 6, INK); if (D.best) txt(`${L.best}: ${D.best}`, 0, h + 7.6, 5.6, "#ffe14d", "center", VW - 8, INK);
+}
+function draw(t) {
+  fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } drawBoard(t); if (state !== "done") drawHud(); drawParts(); if (state === "play" && moves < 1) txt(L.how, 0, wide ? VH - 5 : Math.min(VH - 5, BY + C * N + 29), 6, "#fff", "center", VW - 6, INK); drawPops(); if (state === "stuck") drawStuck(); if (state === "done") finishPanel(score, L.pts, [["🟠", `${L.big}: ${big}`]]);
+}
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

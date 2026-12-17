@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ball Tower</title>
+<meta name="claude:search" content="Ball Tower is a relaxing spinning tower game for children. Drag to rotate the tower so the bouncing ball falls through the gaps in the rings and stays away from the red parts. Similar to casual falling ball and rotation games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#6a4fd0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "balltower", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Ball", title2: "Tower", go: "PLAY", how: "Drag to spin the tower. Fall through the gaps!", red: "Stay off the red!", rings: "rings passed", best: "Best", ouch: ["Oops!", "Ouchie!", "Hot hot!"], smash: "Smash!", chain: "Whee x", fresh: "New colours!", done: "Great falling!", run: "Longest fall", newBest: "New best!", again: "Play again" },
+  hi: { title: "बॉल", title2: "टावर", go: "खेलो", how: "उंगली फिराकर टावर घुमाओ। खाली जगह से गिरो!", red: "लाल से बचो!", rings: "छल्ले पार", best: "सर्वश्रेष्ठ", ouch: ["ओहो!", "उई!", "गरम गरम!"], smash: "धड़ाम!", chain: "वाह x", fresh: "नए रंग!", done: "शानदार!", run: "सबसे लंबी छलांग", newBest: "नया रिकॉर्ड!", again: "फिर से खेलो" }
+};
+let L = TXT.en;
+
+// ---------- balance ----------
+const HEARTS = 3, STEP = 40, G = 265, HOP = 103, FAST = 165;          // distance between rings, gravity, bounce speed, top falling speed
+const RX = 37, TILT = 0.31, IN = 10, BR = 5, AT = 25, THICK = 5.5, S = Math.PI / 6;   // ring size, tilt, column, ball, where the ball sits, one of 12 pieces
+const gapSize = (n) => (n < 8 ? 4 : n < 25 ? 3 : Math.random() < 0.5 ? 2 : 3);
+const reds = (n) => (n < 3 ? 0 : Math.min(4, 1 + Math.floor(n / 15)));
+// sky top, sky bottom, ring, ring 2, column
+const LOOK = [["#5b4bd6", "#b79bff", "#34d1c4", "#25b8ac", "#f3edff"], ["#1f86d8", "#a7e6ff", "#ffcf3a", "#f5b921", "#eef9ff"], ["#159a7c", "#b7f5c8", "#8d7bff", "#7663ee", "#f1fff5"], ["#e8769c", "#ffe0c2", "#4c9bff", "#3684ea", "#fff6ee"], ["#27306f", "#7f74d8", "#7bdc5c", "#62c443", "#e6e8ff"]];
+
+// ---------- game state ----------
+let rings = [], old = [], made = 0, prevGap = 0, prevSize = 0, rot = 0, by = 0, vy = 0, cam = 0, score = 0, hearts = HEARTS, streak = 0, bestRun = 0, safeT = 0, squash = 0, drag = new Map(), keys = {}, look = 0, lookT = 1, trail = [];
+const mod = (a, b) => ((a % b) + b) % b;
+const segAt = (r, off) => r.seg[Math.floor(mod(Math.PI / 2 + (off || 0) - rot - r.a, Math.PI * 2) / S) % 12];   // which piece is under the ball: 0 gap, 1 ring, 2 red
+function make() {
+  const n = made++, seg = Array(12).fill(1), size = gapSize(n), g = n === 0 ? 6 : Math.random() < 0.22 ? prevGap : Math.floor(Math.random() * 12);
+  for (let i = 0; i < size; i++) seg[(g + i) % 12] = 0; if (n > 2 && n < 30 && Math.random() < 0.3) { seg[(g + 6) % 12] = 0; seg[(g + 7) % 12] = 0; }
+  const free = []; for (let i = 0; i < 12; i++) if (seg[i] && mod(i - prevGap, 12) >= prevSize) free.push(i);   // never red straight below a gap
+  for (let k = reds(n); k > 0 && free.length; k--) seg[free.splice(Math.floor(Math.random() * free.length), 1)[0]] = 2;
+  rings.push({ n, y: n * STEP, seg, a: 0, spin: n > 14 && Math.random() < 0.22 ? any([-1, 1]) * rnd(0.3, 0.6) : 0, marks: [], q: 0 }); prevGap = g; prevSize = size;
+}
+function reset() { rings = []; old = []; made = 0; prevGap = prevSize = 0; rot = 0; by = -26; vy = 0; score = 0; hearts = HEARTS; streak = bestRun = 0; safeT = 0; squash = 0; drag.clear(); keys = {}; look = 0; lookT = 1; trail = []; newBest = false; parts = []; pops = []; while (made < 9) make(); cam = -VH * 0.56; }
+function start() { reset(); go("play"); tune([523, 659, 784], 0.09); }
+const sx = () => VH * 0.56;                                           // screen height of the ring the ball is on
+const ballY = () => by - cam + AT * TILT;
+function pass(r) {
+  rings.shift(); old.push(r); score++; make(); const n = score; tone(440 + Math.min(streak, 12) * 70, 0.12, "triangle", 0.14, 620 + Math.min(streak, 12) * 80);
+  if (n % 20 === 0) { look = (look + 1) % LOOK.length; lookT = 0; if (hearts < HEARTS) hearts++; say(L.fresh, 0, VH * 0.3, 11, "#ffe14d"); confetti(26); tune([659, 784, 988, 1319], 0.08); }
+}
+function land(r) {
+  if (streak > 2) {                                                   // a long fall smashes the ring
+    const c = LOOK[look]; burst(0, r.y - cam + 4, [c[2], c[3], "#fff", "#ffe14d"], 34, 70); say(L.smash, 0, r.y - cam - 22, 11, "#ffe14d"); noise(0.25, 700, 0.35, 0.004); tone(160, 0.25, "square", 0.08, 60); r.smash = true; pass(r); vy = -HOP * 0.75; by = r.y; streak = 0; safeT = Math.max(safeT, 0.5); squash = 1; return;
+  }
+  const bad = segAt(r, -0.09) === 2 && segAt(r) === 2 && segAt(r, 0.09) === 2 && safeT <= 0; by = r.y; vy = -HOP; squash = 1; streak = 0;
+  if (bad) { hearts--; safeT = 1.2; r.seg = r.seg.map((s) => (s === 2 ? 1 : s)); say(any(L.ouch), 0, ballY() - 24, 10, "#fff"); burst(0, ballY(), ["#ff4b5c", "#ffd23f", "#fff"], 18, 40); tone(330, 0.16, "sine", 0.16, 220); tone(250, 0.2, "sine", 0.16, 170, 0.14); if (hearts <= 0) finish(); }
+  else { r.marks.push([Math.PI / 2 - rot - r.a, rnd(2.2, 3.6)]); if (r.marks.length > 8) r.marks.shift(); tone(300, 0.08, "sine", 0.12, 420); }
+}
+function finish() { go("done"); drag.clear(); newBest = score > D.best; if (newBest) D.best = score; confetti(44); tune([523, 659, 784, 659, 784, 1047], 0.14, 0.28); endRound(score); }
+
+// ---------- input ----------
+function press() { start(); }
+function down(x, y, e) { drag.set(e.pointerId, x); }
+function move(x, y, e) { const p = drag.get(e.pointerId); if (p === undefined) return; rot -= (x - p) * 0.034; drag.set(e.pointerId, x); }
+function up(e) { drag.delete(e.pointerId); }
+function key(k, on) {
+  const n = { a: "ArrowLeft", d: "ArrowRight" }[k.toLowerCase()] || k; keys[n] = on; if (on && (k === " " || k === "Enter") && (state === "title" || (state === "done" && stT > 1))) start();
+}
+
+// ---------- drawing ----------
+const now = (i) => mix(LOOK[(look + LOOK.length - 1) % LOOK.length][i], LOOK[look][i], Math.min(1, lookT));
+function drawSky(t) {
+  sky([now(0), mix(now(0), now(1), 0.5), now(1)]); const c = cam * 0.25; for (let i = 0; i < 9; i++) { const span = VH + 50, y = mod(hash(i) * span - c * (0.5 + hash(i + 4) * 0.6), span) - 25, x = (hash(i + 11) - 0.5) * VW; if (i % 3) cloud(x, y, 0.7 + hash(i + 2) * 0.7, "rgba(255,255,255,.28)"); else star(x, y, 2.6 + Math.sin(t * 2 + i), "rgba(255,255,255,.7)"); }
+}
+const pt = (a, r, y, k) => [Math.cos(a) * r * k, y + Math.sin(a) * r * TILT * k];
+function drawRing(r, t) {
+  const y = r.y - cam, k = 1 + r.q * 0.7, A = now(2), B = now(3), list = []; if (y < -24 || y > VH + 24) return; ctx.globalAlpha = 1 - r.q;
+  for (let i = 0; i < 12; i++) if (r.seg[i]) { const a = i * S + rot + r.a; list.push([Math.sin(a + S / 2), i, a]); } list.sort((p, q) => p[0] - q[0]);
+  for (const [, i, a] of list) {
+    const red = r.seg[i] === 2, c = red ? "#ff3d52" : i % 2 ? A : B, dark = mix(c, "#1b1746", 0.35), e = a + S, out = [], inn = []; for (let j = 0; j <= 4; j++) { out.push(pt(a + S * j / 4, RX, y, k)); inn.unshift(pt(a + S * j / 4, IN, y, k)); }
+    for (const [w, n] of [[a, i + 11], [e, i + 1]]) if (!r.seg[n % 12]) { const p = pt(w, IN, y, k), q = pt(w, RX, y, k); poly([p, q, [q[0], q[1] + THICK], [p[0], p[1] + THICK]], dark, INK, 0.8); }
+    if (Math.sin(a) > -0.02 || Math.sin(e) > -0.02) poly([...out, ...out.slice().reverse().map((p) => [p[0], p[1] + THICK])], dark, dark, 0.3); poly([...out, ...inn], c, c, 0.35); path(out, INK, 0.9); if (Math.sin(a + S / 2) > 0) path(out.map((p) => [p[0], p[1] + THICK]), INK, 0.9);
+    for (const [w, n] of [[a, i + 11], [e, i + 1]]) if (!r.seg[n % 12]) path([pt(w, IN, y, k), pt(w, RX, y, k)], INK, 0.9);
+    if (red) for (const d of [0.3, 0.7]) { const m = a + S * d; path([pt(m - 0.05, 18, y, k), pt(m + 0.07, 23, y, k), pt(m - 0.07, 27, y, k), pt(m + 0.05, 32, y, k)], "#fff", 1.1); }   // zigzag: red is also marked by a pattern
+  }
+  for (const m of r.marks) { const p = pt(m[0] + rot + r.a, AT, y, k); oval(p[0], p[1], m[1], m[1] * 0.42, "#ffe14d"); } ctx.globalAlpha = 1;
+}
+function column(y0, y1, round) { const c = now(4), d = mix(c, "#5a4a9a", 0.3); ctx.save(); ctx.beginPath(); ctx.moveTo(-IN, y0); ctx.lineTo(-IN, y1); if (round) ctx.ellipse(0, y1, IN, IN * TILT, 0, Math.PI, 0, true); ctx.lineTo(IN, y1); ctx.lineTo(IN, y0); ctx.clip(); ctx.fillStyle = c; ctx.fillRect(-IN, y0, IN * 2, y1 - y0 + 5); ctx.fillStyle = d; ctx.fillRect(IN * 0.35, y0, IN * 0.65, y1 - y0 + 5); ctx.fillStyle = "#fff"; ctx.fillRect(-IN * 0.7, y0, 2, y1 - y0 + 5); ctx.restore(); path([[-IN, y0], [-IN, y1]], INK, 0.9); path([[IN, y0], [IN, y1]], INK, 0.9); }
+function drawBall(x, y, r, t, hot) {
+  const q = squash * 0.28, s = clamp(vy / 600, -0.1, 0.22); ctx.save(); ctx.translate(x, y); ctx.scale(1 + q - s * 0.6, 1 - q + s);
+  if (hot) { circ(0, -r, r * 1.7 + Math.sin(t * 20), "rgba(255,150,40,.45)"); poly([[-r, -r], [-r * 0.6, -r * 3.4 - Math.sin(t * 25)], [0, -r * 2.2], [r * 0.5, -r * 3.8 + Math.sin(t * 22)], [r, -r]], "#ff9a2e", INK, 0.8); }
+  circ(0, -r, r, hot ? "#ffb52e" : "#ffe14d"); ctx.lineWidth = r * 0.2; ctx.strokeStyle = INK; ctx.stroke(); oval(-r * 0.4, -r * 1.5, r * 0.24, r * 0.16, "#fff", -0.5); for (const d of [-1, 1]) { circ(d * r * 0.36, -r * 1.05, r * 0.14, INK); oval(d * r * 0.62, -r * 0.72, r * 0.16, r * 0.1, "#ff9d7a"); } if (safeT > 0.7) circ(0, -r * 0.62, r * 0.17, "#8c1f2c"); else arc(0, -r * 0.85, r * 0.3, 0.2, Math.PI - 0.2, INK, r * 0.15); ctx.restore();
+}
+function drawTower(t) {
+  const a = [...old.filter((r) => !r.smash), ...rings]; for (let i = a.length - 1; i >= 0; i--) {
+    const r = a[i], y = r.y - cam; drawRing(r, t); if (y > VH + 60) continue; column(i ? a[i - 1].y - cam : Math.min(y, -5), y, segAt(r));
+    if (r === rings[0]) { const b = ballY(), f = y + AT * TILT; if (segAt(r)) oval(0, f, 5 - clamp((f - b) / 10, 0, 2.5), 1.8, "rgba(27,23,70,.35)"); for (const p of trail) { ctx.globalAlpha = p[1] * 0.5; circ(0, p[0] - cam + AT * TILT - BR, BR * p[1], streak > 2 ? "#ff9a2e" : "#ffe14d"); } ctx.globalAlpha = 1; if (safeT <= 0 || Math.sin(t * 30) > -0.4) drawBall(0, b, BR, t, streak > 2); }
+  }
+}
+function drawHud() {
+  txt(String(score), 0, 15, 18, "#fff", "center", 40, INK); for (let i = 0; i < HEARTS; i++) heart(-VW / 2 + 9 + i * 10.5, 12, 3.7, i < hearts ? "#ff4f6d" : "rgba(27,23,70,.35)"); if (D.best) txt(`${L.best} ${D.best}`, VW / 2 - 14, 12, 5.4, "#ffe14d", "center", 24, INK); if (streak > 1) txt(L.chain + streak, 0, 31, 7, "#ffe14d", "center", 50, INK);
+}
+function drawTitle(t) {
+  const wide = VW > 150, q = VH * (wide ? 0.14 : 0.13); if (wide) txt(`${L.title} ${L.title2}`, 0, q, 21, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 24, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + 23, 22, "#fff", "center", VW - 8, INK); }
+  const p = 1 + Math.sin(t * 4) * 0.03, b = VH * 0.79; button("go", 0, b, 54 * p, 17 * p, L.go); txt(L.how, 0, b + 15.5, 6, "#fff", "center", VW - 6, INK); if (D.best) txt(`${L.best}: ${D.best}`, 0, b + 23.5, 5.6, "#ffe14d", "center", VW - 8, INK);
+}
+
+function update(dt) {
+  lookT += dt * 1.5; safeT = Math.max(0, safeT - dt); squash = Math.max(0, squash - dt * 6); for (const r of old) r.q += dt * 2.6; old = old.filter((r) => r.q < 1); for (const p of trail) p[1] -= dt * 4; trail = trail.filter((p) => p[1] > 0); for (const r of rings) r.a += r.spin * dt;
+  if (state === "title") { if (!rings.length) { reset(); for (let i = 3; i < 7; i++) rings[i].seg[(i * 5) % 12] = 2; } rot += dt * 0.5; cam = rings[0].y - VH * (VW > 150 ? 0.45 : 0.46); vy += G * dt; by += vy * dt; if (by > 0) { by = 0; vy = -HOP; squash = 1; } return; }
+  if (state !== "play") { by = Math.min(by + vy * dt, rings[0].y); vy = Math.min(vy + G * dt, FAST); if (by >= rings[0].y) { vy = -HOP * 0.7; squash = 1; } return; }
+  rot += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * 3.2 * dt; vy = Math.min(FAST, vy + G * dt); by += vy * dt; trail.push([by, 1]);
+  const r = rings[0]; if (vy > 0 && by >= r.y) { if (!segAt(r) || !segAt(r, 0.07) || !segAt(r, -0.07)) { streak++; bestRun = Math.max(bestRun, streak); pass(r); } else land(r); }
+  const to = rings[0].y - sx(); cam += (to - cam) * Math.min(1, dt * 5);
+}
+function draw(t) {
+  drawSky(t); drawTower(t); drawParts(); if (state === "title") { drawTitle(t); return; } if (state !== "done") { drawHud(); if (stT < 5) txt(L.how, 0, VH * 0.24, 6, "#fff", "center", VW - 6, INK); else if (score > 1 && score < 6) txt(L.red, 0, VH * 0.24, 7, "#ff9aa6", "center", VW - 6, INK); } drawPops(); if (state === "done") finishPanel(score, L.rings, [["⭐", `${L.run}: ${bestRun}`]]);
+}
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

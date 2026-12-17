@@ -1,0 +1,2 @@
+# Keep the hidden git folder and git files private on the live site
+RedirectMatch 404 /\.git

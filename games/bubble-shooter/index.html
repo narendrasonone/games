@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bubble Shooter</title>
+<meta name="claude:search" content="Bubble Shooter is a colour matching game for children. Help a little elephant aim and blow coloured bubbles, match three or more to pop them and clear the board across forty levels. Every colour has its own shape. Similar to classic bubble popping games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#1f7fb8;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "bubbleshooter", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Bubble", title2: "Shooter", go: "PLAY", how: "Drag to aim, let go to shoot. Match 3!", swap: "Tap the small bubble to swap", level: "Level", first: "Start from level 1", pts: "points", best: "Best", down: "The roof comes down!", phew: "Phew! Try again!", chain: "Big drop!", clear: ["All clear!", "Brilliant!", "Super!"], done: "Well Played!", all: "All 40 levels!", reach: "Level", popped: "Popped", newBest: "New best score!", again: "Play again" },
+  hi: { title: "बबल", title2: "शूटर", go: "खेलो", how: "निशाना लगाओ, उँगली उठाओ। 3 मिलाओ!", swap: "बदलने के लिए छोटे बबल पर टैप करो", level: "लेवल", first: "लेवल 1 से शुरू करो", pts: "अंक", best: "सर्वश्रेष्ठ", down: "छत नीचे आई!", phew: "ओहो! फिर कोशिश करो!", chain: "वाह, ढेर सारे!", clear: ["सब साफ़!", "बहुत बढ़िया!", "कमाल!"], done: "शाबाश!", all: "सारे 40 लेवल!", reach: "लेवल", popped: "फोड़े", newBest: "नया रिकॉर्ड!", again: "फिर से खेलो" }
+};
+let L = TXT.en;
+
+// ---------- balance ----------
+const LEVELS = 40, HEARTS = 3, COLS = 10, R = 4.7, RH = R * 1.732, FW = R * 21, SPEED = 210;   // bubbles in a row, bubble size, row height, board width, speed of a shot
+const colours = (i) => (i < 6 ? 3 : i < 18 ? 4 : i < 30 ? 5 : 6), rowsOf = (i) => Math.min(9, 4 + Math.floor(i / 7) + (i % 3 === 2 ? 1 : 0)), PATIENCE = (i) => (i < 10 ? 7 : i < 25 ? 6 : 5);   // shots without a pop before the roof comes down
+const COL = [["#ff4b5c", "#ffa3aa"], ["#ffcf2e", "#fff0a0"], ["#2fc46f", "#a5f0bd"], ["#3f8fff", "#b5d5ff"], ["#b06bff", "#dfc6ff"], ["#ff8a3d", "#ffcda6"]];
+
+// ---------- game state ----------
+let level = 0, score = 0, lives = HEARTS, popped = 0, grid = [], shot = null, now1 = 0, next1 = 1, misses = 0, drop = 0, dropV = 0, aimA = -Math.PI / 2, held = false, over = false, keys = {}, falls = [], swapT = 0, kick = 0, streak = 0, won = false, TOP = 24, SY = 140, LIM = 11;
+D.level = 0;
+function fit() { TOP = VH > 190 ? 29 : 23; SY = VH - (VH > 190 ? 27 : 24); LIM = clamp(Math.floor((SY - 13 - TOP) / RH), 11, 15); }
+const cx = (r, c) => -FW / 2 + R + c * 2 * R + (r % 2) * R, cy = (r) => TOP + R + (r + dropV) * RH;
+const get = (r, c) => (r >= 0 && grid[r] && c >= 0 && c < COLS ? grid[r][c] : null);
+const near = (r, c) => { const o = r % 2 ? 1 : 0; return [[r, c - 1], [r, c + 1], [r - 1, c - 1 + o], [r - 1, c + o], [r + 1, c - 1 + o], [r + 1, c + o]]; };
+const each = (f) => grid.forEach((row, r) => row.forEach((b, c) => b && f(b, r, c)));
+const count = () => { let n = 0; each(() => n++); return n; };
+function build(i) {                                                   // 40 boards made from 10 patterns that get taller and more colourful
+  level = i; grid = []; const n = colours(i), rows = rowsOf(i), h = (a) => Math.floor(hash(i * 31 + a) * 997), o = h(1), P = i % 10;
+  for (let r = 0; r < rows; r++) { const row = []; for (let c = 0; c < COLS; c++) { const x = c + (r % 2) * 0.5 - 4.75, m = Math.abs(x); let k = 0, on = true;
+    if (P === 0) k = r + Math.floor(c / 5); else if (P === 1) k = Math.floor((x + r * 0.5 + 8) / 2); else if (P === 2) { k = r; on = m < 5.6 - r * 0.75; } else if (P === 3) k = h(Math.floor(c / 2) * 7 + Math.floor(r / 2) * 13 + 40); else if (P === 4) { k = Math.floor(m / 1.6) + (r > 2 ? 1 : 0); on = r < 2 || m > 1.9; }
+    else if (P === 5) { k = Math.floor((x - r * 0.5 + 12) / 2); on = (r + 1) % 3 || c % 4 < 2; } else if (P === 6) k = Math.floor(Math.hypot(x, (r - rows / 2) * 0.9) / 1.5); else if (P === 7) { k = Math.floor(c / 2) + (r > rows / 2 ? 1 : 0); on = r < 2 || c % 5 !== 2; } else if (P === 8) { k = Math.floor(r / 2) + (x > 0 ? 1 : 0); on = m > r * 0.5 - 0.6; } else k = h(Math.floor((c + r) / 2) * 3 + r * 17);
+    if (r === 0) k = Math.floor(c / 2) * (n > 3 && i % 2 ? 3 : 1) + 1; else if (P === 2 || P === 8) k += Math.floor((c + r) / 3);   // a mixed top row, so one match never drops the whole board
+    row.push(on ? { k: (k + o) % n, in: -(r * 0.07 + c * 0.02), hit: 0 } : null); } grid.push(row); }
+  loose().forEach(([r, c]) => { grid[r][c] = null; }); shot = null; misses = 0; drop = 0; dropV = 0; falls = []; streak = 0; now1 = pick(); next1 = pick();
+}
+const left = () => { const s = new Set(); each((b) => s.add(b.k)); return [...s]; };   // only colours still on the board are handed out
+function pick() { const s = left(); return s.length ? any(s) : 0; }
+function loose() { const seen = new Set(), q = []; (grid[0] || []).forEach((b, c) => { if (b) { q.push([0, c]); seen.add("0," + c); } }); while (q.length) { const [r, c] = q.pop(); for (const [a, b] of near(r, c)) if (get(a, b) && !seen.has(a + "," + b)) { seen.add(a + "," + b); q.push([a, b]); } } const out = []; each((b, r, c) => { if (!seen.has(r + "," + c)) out.push([r, c]); }); return out; }
+function group(r, c) { const k = grid[r][c].k, seen = new Set([r + "," + c]), q = [[r, c]], out = []; while (q.length) { const p = q.pop(); out.push(p); for (const [a, b] of near(...p)) { const g = get(a, b); if (g && g.k === k && !seen.has(a + "," + b)) { seen.add(a + "," + b); q.push([a, b]); } } } return out; }
+function start(i) { fit(); score = 0; lives = HEARTS; popped = 0; newBest = false; won = false; parts = []; pops = []; aimA = -Math.PI / 2; held = false; build(i); go("play"); tune([392, 523, 659], 0.09); say(`${L.level} ${level + 1}`, 0, VH * 0.66, 12, "#ffe14d"); }
+function shoot() { if (state !== "play" || shot || stT < 0.25) return; shot = { x: 0, y: SY, vx: Math.cos(aimA) * SPEED, vy: Math.sin(aimA) * SPEED, k: now1 }; now1 = next1; next1 = pick(); kick = 1; swapT = 1; tone(330, 0.12, "sine", 0.15, 720); noise(0.08, 900, 0.06); }
+function swap() { if (state !== "play") return; [now1, next1] = [next1, now1]; swapT = 1; tone(520, 0.07, "sine", 0.1, 700); }
+function land() {                                                     // the shot sticks in the nearest free place
+  let best = null, d = 1e9; for (let r = 0; r <= grid.length; r++) for (let c = 0; c < COLS; c++) { if (get(r, c) || (r > 0 && !near(r, c).some(([a, b]) => get(a, b)))) continue; const q = Math.hypot(shot.x - cx(r, c), shot.y - cy(r)); if (q < d) { d = q; best = [r, c]; } }
+  const [r, c] = best; while (grid.length <= r) grid.push(Array(COLS).fill(null)); grid[r][c] = { k: shot.k, in: 1, hit: 1 }; shot = null; for (const [a, b] of near(r, c)) { const g = get(a, b); if (g) g.hit = 0.7; }
+  const m = group(r, c); if (m.length < 3) { misses++; streak = 0; tone(230, 0.08, "sine", 0.12, 190); if (misses >= PATIENCE(level)) { misses = 0; drop++; say(L.down, 0, VH * 0.6, 8, "#ffe14d"); tone(150, 0.25, "triangle", 0.16, 110); } }
+  else {
+    streak++; misses = Math.max(0, misses - 1); m.forEach(([a, b], i) => { const x = cx(a, b), y = cy(a); burst(x, y, [COL[grid[a][b].k][0], COL[grid[a][b].k][1], "#fff"], 7, 30); grid[a][b] = null; tone(500 * Math.pow(1.07, i + streak), 0.09, "triangle", 0.12, 800 * Math.pow(1.07, i + streak), i * 0.04); });
+    const f = loose(); f.forEach(([a, b]) => { falls.push({ x: cx(a, b), y: cy(a), vx: rnd(-14, 14), vy: rnd(-30, -5), k: grid[a][b].k }); grid[a][b] = null; }); const p = (m.length * 10 + f.length * 20) * Math.min(5, streak); score += p; popped += m.length + f.length; say(f.length > 4 ? `${L.chain} +${p}` : `+${p}`, cx(r, c), cy(r) + 4, f.length > 4 ? 9 : 8, f.length > 4 ? "#ffe14d" : "#fff"); if (f.length) tone(900, 0.3, "sine", 0.1, 300, 0.15);
+  }
+  while (grid.length && !grid[grid.length - 1].some(Boolean)) grid.pop(); if (!grid.length) { cleared(); return; }
+  const s = left(); if (!s.includes(now1)) now1 = any(s); if (!s.includes(next1)) next1 = any(s); if (grid.length + drop > LIM) tooLow();
+}
+function tooLow() {                                                   // the board touched the line: one heart, and everything moves back up
+  lives--; drop = 0; misses = 0; streak = 0; for (let r = Math.max(1, Math.min(grid.length, LIM) - 4); r < grid.length; r++) grid[r].forEach((b, c) => { if (b) { falls.push({ x: cx(r, c), y: cy(r), vx: rnd(-14, 14), vy: rnd(-40, -10), k: b.k }); grid[r][c] = null; } }); while (grid.length && !grid[grid.length - 1].some(Boolean)) grid.pop();
+  tone(400, 0.35, "sine", 0.13, 190); if (lives <= 0) finish(false); else { const s = left(); if (!s.includes(now1)) now1 = any(s); if (!s.includes(next1)) next1 = any(s); say(L.phew, 0, VH * 0.6, 10, "#fff"); }
+}
+function cleared() { score += 100 + (level + 1) * 5; D.level = Math.max(D.level, Math.min(LEVELS - 1, level + 1)); save(); confetti(40); tune([523, 659, 784, 1047], 0.1); say(any(L.clear), 0, VH * 0.42, 14, "#ffe14d"); go("clear"); }
+function finish(all) { won = all; go("done"); newBest = score > D.best; if (newBest) D.best = score; confetti(40); tune([523, 659, 784, 659, 784, 1047], 0.14, 0.28); endRound(score); }
+
+// ---------- input ----------
+function press(id) { if (id === "first") start(0); else if (id === "again") start(won ? 0 : level); else start(D.level); }
+function aim(x, y) { over = y > SY - 3; if (!over) aimA = clamp(Math.atan2(y - SY, x), -Math.PI + 0.2, -0.2); }
+const NX = -25, NY = () => SY + 8;                                    // where the next bubble waits
+function down(x, y) { if (state !== "play") return; if (Math.hypot(x - NX, y - NY()) < 9) { swap(); return; } held = true; aim(x, y); }
+function move(x, y, e) { if (state === "play" && (held || e.pointerType === "mouse")) aim(x, y); }
+function up(e) { if (held && !over && e.type === "pointerup") shoot(); held = false; over = false; }
+function key(k, on) { const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp" }[k.toLowerCase()] || k; keys[n] = on; if (!on) return; const g = k === " " || k === "Enter"; if (state === "title") { if (g) start(D.level); } else if (state === "done") { if (g && stT > 1) press("again"); } else if (g) shoot(); else if (n === "ArrowUp") swap(); }
+
+function flyStep(p, d) {                                              // moves a point along the shot's path; true when it touches something
+  p.x += p.vx * d; p.y += p.vy * d; const w = FW / 2 - R; if (p.x < -w) { p.x = -2 * w - p.x; p.vx = Math.abs(p.vx); p.w = 1; } else if (p.x > w) { p.x = 2 * w - p.x; p.vx = -Math.abs(p.vx); p.w = 1; } if (p.y < cy(0)) return true;
+  const r0 = Math.round((p.y - TOP - R) / RH - dropV); for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = 0; c < COLS; c++) if (get(r, c) && Math.hypot(p.x - cx(r, c), p.y - cy(r)) < R * 1.72) return true; return false;
+}
+function update(dt) {
+  fit(); dropV += (drop - dropV) * Math.min(1, dt * 8); if (Math.abs(drop - dropV) < 0.002) dropV = drop; kick = Math.max(0, kick - dt * 5); swapT = Math.max(0, swapT - dt * 5); each((b) => { b.in += dt * 3; b.hit = Math.max(0, b.hit - dt * 4); });
+  for (const f of falls) { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 220 * dt; if (f.y > VH - 4 && !f.p) { f.p = 1; burst(f.x, VH - 5, [COL[f.k][0], "#fff"], 5, 24, 12); } } falls = falls.filter((f) => !f.p);
+  if (state === "clear" && stT > 1.6) { if (level >= LEVELS - 1) finish(true); else { lives = Math.min(HEARTS, lives + 1); build(level + 1); go("play"); say(`${L.level} ${level + 1}`, 0, VH * 0.66, 12, "#ffe14d"); } } if (state !== "play") return;
+  const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); if (k) aimA = clamp(aimA + k * 1.3 * dt, -Math.PI + 0.2, -0.2); if (!shot) return; const n = Math.ceil(SPEED * dt / 1.5); for (let i = 0; i < n; i++) { if (flyStep(shot, dt / n)) { land(); break; } if (shot.w) { shot.w = 0; tone(260, 0.05, "sine", 0.08); } }
+}
+
+// ---------- drawing ----------
+function shape(k, x, y, s, f) {                                       // every colour also has its own shape
+  if (k === 0) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = f; ctx.fill(); }
+  else if (k === 1) star(x, y, s * 1.2, f); else if (k === 2) poly([[x, y - s], [x + s, y + s * 0.8], [x - s, y + s * 0.8]], f); else if (k === 3) circ(x, y, s * 0.85, f); else if (k === 4) poly([[x, y - s * 1.15], [x + s, y], [x, y + s * 1.15], [x - s, y]], f); else { box(x - s, y - s * 0.36, s * 2, s * 0.72, 0.2, f); box(x - s * 0.36, y - s, s * 0.72, s * 2, 0.2, f); }
+}
+function bubble(x, y, r, k, hit) { circ(x, y, r, INK); circ(x, y, r * 0.9, hit > 0.5 ? COL[k][1] : COL[k][0]); circ(x, y + r * 0.08, r * 0.62, "rgba(255,255,255,.16)"); shape(k, x, y + r * 0.1, r * 0.4, "#fff"); oval(x - r * 0.38, y - r * 0.48, r * 0.24, r * 0.15, "rgba(255,255,255,.9)", -0.7); }
+const SKY = [["#8fe0ff", "#4fa9e8", "#2f6fc0"], ["#ffd0a0", "#f58fa0", "#8f5bb8"], ["#a8f0d0", "#3fb8a8", "#1f6f8f"], ["#8f7be8", "#4f45a8", "#2a2466"]];
+function drawBack(t) {
+  const k = SKY[Math.floor(level / 10)]; sky(k); for (let i = 0; i < 16; i++) { const s = 2 + hash(i + 3) * 7, y = VH + 10 - ((hash(i + 9) * 230 + t * (3 + hash(i) * 5)) % (VH + 20)), x = (hash(i + 21) - 0.5) * VW + Math.sin(t + i) * 2; circ(x, y, s, "rgba(255,255,255,.1)"); arc(x, y, s * 0.7, 3.6, 4.4, "rgba(255,255,255,.35)", s * 0.12); }
+  ctx.fillStyle = "#57b85a"; ctx.beginPath(); ctx.ellipse(0, VH + 8, Math.max(70, VW * 0.62), 17, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#6fcf6a"; ctx.beginPath(); ctx.ellipse(0, VH + 11, Math.max(70, VW * 0.62), 17, 0, 0, 7); ctx.fill();
+}
+function drawBoard(t) {
+  const w = FW + 1.2, ry = TOP + dropV * RH; ctx.fillStyle = "rgba(20,24,80,.28)"; ctx.fillRect(-w / 2, TOP - 2, w, TOP + LIM * RH - TOP + 4); box(-w / 2 - 1.4, TOP - 5, w + 2.8, ry - TOP + 5, 1.6, "#ffcf6b", INK, 1); for (let i = 0; i < dropV - 0.3; i++) path([[-w / 2 + 2, TOP + (i + 0.5) * RH], [w / 2 - 2, TOP + (i + 0.5) * RH]], "#e0a83f", 0.8);
+  if (VW > 110) for (const d of [-1, 1]) box(d > 0 ? w / 2 : -w / 2 - 2.4, TOP - 5, 2.4, LIM * RH + 9, 1, "#ffcf6b", INK, 0.8);
+  const ly = TOP + LIM * RH + R * 0.3, n = 14; for (let i = 0; i < n; i++) path([[-w / 2 + (i + 0.25) * w / n, ly], [-w / 2 + (i + 0.75) * w / n, ly]], grid.length + drop >= LIM - 1 ? "#ff6f7d" : "rgba(255,255,255,.55)", 1);
+  each((b, r, c) => { const p = clamp(b.in, 0, 1), e = 1 - Math.pow(1 - p, 3); if (p > 0) bubble(cx(r, c), cy(r) - (1 - e) * 14, R * (e + b.hit * 0.1), b.k, b.hit); });
+}
+function drawAim(t) {
+  if (shot || state !== "play") return; const p = { x: 0, y: SY, vx: Math.cos(aimA), vy: Math.sin(aimA) }; let d = 0; ctx.globalAlpha = over && held ? 0.2 : 1; for (let i = 0; i < 330; i++) { if (flyStep(p, 1)) break; d++; if (d > 8 && (d - Math.floor(t * 14)) % 7 === 0) circ(p.x, p.y, 1.05, COL[now1][1]); } circ(p.x, Math.max(p.y, cy(0)), R * 0.9, "rgba(255,255,255,.22)"); ctx.globalAlpha = 1;
+}
+function elephant(x, y, s, a, t) {                                    // the friendly helper: its trunk follows the aim
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); const f = Math.sin(t * 2.4) * 0.08, c = "#9fb2d8", lo = "#8597c2"; for (const d of [-1, 1]) { ctx.save(); ctx.scale(d, 1); ctx.rotate(f); oval(11.5, 5, 8.5, 9.6, INK, 0.2); oval(11.5, 5, 7.5, 8.6, c, 0.2); oval(11.8, 5.4, 5, 6, "#ffb8cc", 0.2); ctx.restore(); }
+  oval(0, 8, 11.2, 11, INK); oval(0, 8, 10.2, 10, c); const tx = Math.cos(a) * 3.4, pts = []; for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push([tx * u * u, 9.5 - u * 11 + kick * Math.sin(u * 3) * 1.5]); } path(pts, INK, 7.2); path(pts, c, 5.4); for (let i = 2; i < 8; i += 2) path([[pts[i][0] - 1.8, pts[i][1]], [pts[i][0] + 1.8, pts[i][1]]], lo, 0.6);
+  for (const d of [-1, 1]) { circ(d * 5.8, 5.6, 1.9, "#fff"); circ(d * 5.8 + Math.cos(a) * 0.6, 5.2, 1.15, INK); circ(d * 7.2, 9.4, 1.3, "rgba(255,120,150,.5)"); } arc(0, 12.2, 3, 0.3, Math.PI - 0.3, INK, 0.8); ctx.restore();
+}
+function drawShooter(t) {
+  elephant(0, SY + 5.5, 1, aimA, t); if (state !== "done") { const g = 1 - swapT * 0.5; bubble(NX, NY(), R * 0.78 * g, next1, 0); if (!shot) bubble(0, SY, R * (shot ? 0 : g), now1, 0); const n = PATIENCE(level); for (let i = 0; i < n; i++) circ(20 + i * 3.6, SY + 8, 1.25, i < n - misses ? "#fff" : "rgba(20,24,80,.45)"); }
+  arc(NX + 0, NY(), R * 1.25, 0.6, 2.5, "rgba(255,255,255,.9)", 0.8); poly([[NX - R * 1.25 - 0.6, NY() + 3.6], [NX - R * 1.05 - 1, NY() + 0.6], [NX - R * 0.55 - 0.6, NY() + 3.4]], "rgba(255,255,255,.9)"); if (shot) bubble(shot.x, shot.y, R, shot.k, 0);
+}
+function drawTitle(t) {
+  const q = VH * 0.11, wide = VW > 150; if (wide) txt(`${L.title} ${L.title2}`, 0, q, 20, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 23, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + (L === TXT.hi ? 23 : 20), 19, "#fff", "center", VW - 8, INK); }
+  const b = VH * (wide ? 0.69 : 0.72), y = wide ? 69 : b - 42, s = wide ? 1.5 : 1.7; elephant(0, y, s, -Math.PI / 2 + Math.sin(t) * 0.6, t); bubble(Math.sin(t) * 2, y - 9.5 * s, 8.5 + Math.sin(t * 3) * 0.6, Math.floor(t / 2) % 6, 0); for (let i = 0; i < 6; i++) { const d = i % 2 ? 1 : -1; bubble(d * (wide ? 48 + i * 11 : 34 + (i % 3) * 4), y - 26 + i * (wide ? 8 : 10.5) + Math.sin(t * 1.6 + i) * 3, 5.2 + (i % 3) * 1.1, i, 0); }
+  const p = 1 + Math.sin(t * 4) * 0.03; button("go", 0, b, 60 * p, 17 * p, D.level ? `${L.level} ${D.level + 1}` : L.go); if (D.level) button("first", 0, b + 19, 56, 11.5, L.first, "#fff"); const h = b + (D.level ? 31 : 15.5); txt(L.how, 0, h, 6, "#fff", "center", VW - 6, INK); if (D.best) txt(`${L.best}: ${D.best}`, 0, h + 7.6, 5.6, "#ffe14d", "center", VW - 8, INK);
+}
+function draw(t) {
+  fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } drawBoard(t); drawAim(t); drawShooter(t); for (const f of falls) bubble(f.x, f.y, R, f.k, 0); drawParts();
+  if (state !== "done") { const y = TOP > 25 ? 12 : 9.5; txt(String(score), 0, y, 13, "#fff", "center", 40, INK); for (let i = 0; i < HEARTS; i++) heart(-Math.min(VW / 2, 90) + 7 + i * 8.8, y - 0.6, 3.4, i < lives ? "#ff4f6d" : "rgba(20,24,80,.45)"); txt(`${L.level} ${level + 1}`, Math.min(VW / 2, 90) - 3, y, 6.6, "#ffe14d", "right", 27, INK); if (state === "play" && popped < 1) txt(L.how, 0, TOP + LIM * RH - 12, 6, "#fff", "center", FW - 8, INK); else if (state === "play" && popped < 14) txt(L.swap, 0, TOP + LIM * RH - 12, 5.6, "#fff", "center", FW - 8, INK); }
+  drawPops(); if (state === "done") finishPanel(score, won ? L.all : L.pts, [["🫧", `${L.popped}: ${popped}`], ["🚩", `${L.reach}: ${level + 1}`]]);
+}
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>
