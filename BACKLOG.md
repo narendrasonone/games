@@ -48,99 +48,99 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
 | 27 | ludo | Ludo | लूडो | 2–4 players vs friendly computer opponents, animated dice. Score = wins. | DONE |
-| 28 | carrom | Carrom | कैरम | Flick the striker to pocket coins with simple physics; vs computer. Score = points. | TODO |
-| 29 | chess | Chess | शतरंज | Full chess vs computer (3 levels), legal-move highlights, undo. Score = wins. | TODO |
-| 30 | saanp-seedhi | Snakes and Ladders | साँप-सीढ़ी | Classic board with cute snakes; 1–4 players. Score = wins. | TODO |
-| 31 | kata-kuti | Tic-Tac-Toe | काटा-कूटी | Vs friend or computer, 3×3 and 4×4 modes. Score = wins. | TODO |
-| 32 | four-in-row | Four in a Row | चार एक पंक्ति | Drop discs to connect four; vs computer. Score = wins. | TODO |
-| 33 | solitaire | Solitaire | सॉलिटेयर | Klondike patience with drag and tap-to-move, undo. Score = games won. | TODO |
-| 34 | dots-boxes | Dots and Boxes | बिंदु और डिब्बे | Draw lines between dots, close boxes to claim them; vs computer. Score = boxes. | TODO |
-| 35 | checkers | Checkers | चेकर्स | Draughts vs computer with forced captures. Score = wins. | TODO |
-| 36 | pallanguzhi | Pallanguzhi | पल्लांगुझी | Traditional Indian seed-sowing board game (mancala family) vs computer. Score = seeds won. | TODO |
-| 37 | shabd-guess | Guess the Word | शब्द पहचानो | Guess the hidden word letter by letter; each wrong guess pops one of 6 balloons. Score = words. | TODO |
-| 38 | reversi | Reversi | रिवर्सी | Flip discs by surrounding them; vs computer. Score = wins. | TODO |
+| 28 | carrom | Carrom | कैरम | Flick the striker to pocket coins with simple physics; vs computer. Score = points. | DONE |
+| 29 | chess | Chess | शतरंज | Full chess vs computer (3 levels), legal-move highlights, undo. Score = wins. | DONE |
+| 30 | saanp-seedhi | Snakes and Ladders | साँप-सीढ़ी | Classic board with cute snakes; 1–4 players. Score = wins. | DONE |
+| 31 | kata-kuti | Tic-Tac-Toe | काटा-कूटी | Vs friend or computer, 3×3 and 4×4 modes. Score = wins. | DONE |
+| 32 | four-in-row | Four in a Row | चार एक पंक्ति | Drop discs to connect four; vs computer. Score = wins. | DONE |
+| 33 | solitaire | Solitaire | सॉलिटेयर | Klondike patience with drag and tap-to-move, undo. Score = games won. | DONE |
+| 34 | dots-boxes | Dots and Boxes | बिंदु और डिब्बे | Draw lines between dots, close boxes to claim them; vs computer. Score = boxes. | DONE |
+| 35 | checkers | Checkers | चेकर्स | Draughts vs computer with forced captures. Score = wins. | DONE |
+| 36 | pallanguzhi | Pallanguzhi | पल्लांगुझी | Traditional Indian seed-sowing board game (mancala family) vs computer. Score = seeds won. | DONE |
+| 37 | shabd-guess | Guess the Word | शब्द पहचानो | Guess the hidden word letter by letter; each wrong guess pops one of 6 balloons. Score = words. | DONE |
+| 38 | reversi | Reversi | रिवर्सी | Flip discs by surrounding them; vs computer. Score = wins. | DONE |
 
 ## Sports (10)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 39 | penalty-kick | Penalty Kick | पेनल्टी किक | Swipe to curve the ball past a moving goalkeeper; then save their shots. Score = goals. | TODO |
-| 40 | basketball-shots | Basketball Shots | बास्केटबॉल | Flick the ball into a moving hoop in 60 seconds. Score = baskets. | TODO |
-| 41 | kabaddi-raid | Kabaddi Raid | कबड्डी रेड | Swipe to dodge, tag defenders and get back over the line before your breath runs out. Score = points. | TODO |
-| 42 | archery-target | Archery | तीरंदाज़ी | Pull back and release to hit a target, with wind. Score = points. | TODO |
-| 43 | bowling-strike | Bowling | बॉलिंग | Swipe to roll and spin the ball at 10 pins, 10 frames. Score = total. | TODO |
-| 44 | table-tennis | Table Tennis | टेबल टेनिस | Drag the bat to return the ball vs computer; first to 11. Score = points. | TODO |
-| 45 | badminton-rally | Badminton | बैडमिंटन | Tap to hit the shuttle over the net; long rallies. Score = points. | TODO |
-| 46 | hockey-shootout | Hockey Shootout | हॉकी शूटआउट | Dribble past defenders and shoot at goal in 8 seconds. Score = goals. | TODO |
-| 47 | mini-golf | Mini Golf | मिनी गोल्फ़ | Drag to putt across 18 fun holes with ramps and windmills. Score = 100 − strokes. | TODO |
-| 48 | gilli-danda | Gilli Danda | गिल्ली डंडा | Tap with timing to flip the gilli, then strike it far. Score = distance. | TODO |
+| 39 | penalty-kick | Penalty Kick | पेनल्टी किक | Swipe to curve the ball past a moving goalkeeper; then save their shots. Score = goals. | DONE |
+| 40 | basketball-shots | Basketball Shots | बास्केटबॉल | Flick the ball into a moving hoop in 60 seconds. Score = baskets. | DONE |
+| 41 | kabaddi-raid | Kabaddi Raid | कबड्डी रेड | Swipe to dodge, tag defenders and get back over the line before your breath runs out. Score = points. | DONE |
+| 42 | archery-target | Archery | तीरंदाज़ी | Pull back and release to hit a target, with wind. Score = points. | DONE |
+| 43 | bowling-strike | Bowling | बॉलिंग | Swipe to roll and spin the ball at 10 pins, 10 frames. Score = total. | DONE |
+| 44 | table-tennis | Table Tennis | टेबल टेनिस | Drag the bat to return the ball vs computer; first to 11. Score = points. | DONE |
+| 45 | badminton-rally | Badminton | बैडमिंटन | Tap to hit the shuttle over the net; long rallies. Score = points. | DONE |
+| 46 | hockey-shootout | Hockey Shootout | हॉकी शूटआउट | Dribble past defenders and shoot at goal in 8 seconds. Score = goals. | DONE |
+| 47 | mini-golf | Mini Golf | मिनी गोल्फ़ | Drag to putt across 18 fun holes with ramps and windmills. Score = 100 − strokes. | DONE |
+| 48 | gilli-danda | Gilli Danda | गिल्ली डंडा | Tap with timing to flip the gilli, then strike it far. Score = distance. | DONE |
 
 ## Racing & Driving (8)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 49 | truck-hill-climb | Truck Hill Climb | ट्रक पहाड़ी चढ़ाई | Gas/brake buttons to drive a truck over hills with simple physics; don't tip over. Score = distance. | TODO |
-| 50 | bike-stunt | Bike Stunt | बाइक स्टंट | Ride over ramps, lean to land flips. Score = stunt points. | TODO |
-| 51 | snake-boat-race | Snake Boat Race | नौका दौड़ | Tap in rhythm to row a long Kerala snake boat against 3 rivals. Score = position/time. | TODO |
-| 52 | parking-master | Parking Master | पार्किंग मास्टर | Steer a car into the marked spot without bumping. 40 levels. Score = level. | TODO |
-| 53 | train-switch | Train Track Switch | ट्रेन पटरी | Tap switches to send coloured trains to matching stations. Score = trains delivered. | TODO |
-| 54 | tractor-race | Tractor Race | ट्रैक्टर रेस | Side-view village race over bumpy fields, collect fuel cans. Score = distance. | TODO |
-| 55 | drift-kart | Drift Kart | ड्रिफ़्ट कार्ट | Top-down kart track vs 3 computer karts, hold to drift. Score = position. | TODO |
-| 56 | traffic-crossing | Traffic Junction | ट्रैफ़िक पार | Tap cars to stop/go at a busy crossroad without jams. Score = cars through. | TODO |
+| 49 | truck-hill-climb | Truck Hill Climb | ट्रक पहाड़ी चढ़ाई | Gas/brake buttons to drive a truck over hills with simple physics; don't tip over. Score = distance. | DONE |
+| 50 | bike-stunt | Bike Stunt | बाइक स्टंट | Ride over ramps, lean to land flips. Score = stunt points. | DONE |
+| 51 | snake-boat-race | Snake Boat Race | नौका दौड़ | Tap in rhythm to row a long Kerala snake boat against 3 rivals. Score = position/time. | DONE |
+| 52 | parking-master | Parking Master | पार्किंग मास्टर | Steer a car into the marked spot without bumping. 40 levels. Score = level. | DONE |
+| 53 | train-switch | Train Track Switch | ट्रेन पटरी | Tap switches to send coloured trains to matching stations. Score = trains delivered. | DONE |
+| 54 | tractor-race | Tractor Race | ट्रैक्टर रेस | Side-view village race over bumpy fields, collect fuel cans. Score = distance. | DONE |
+| 55 | drift-kart | Drift Kart | ड्रिफ़्ट कार्ट | Top-down kart track vs 3 computer karts, hold to drift. Score = position. | DONE |
+| 56 | traffic-crossing | Traffic Junction | ट्रैफ़िक पार | Tap cars to stop/go at a busy crossroad without jams. Score = cars through. | DONE |
 
 ## Kids & Learning (12)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 57 | memory-animals | Memory Match | जानवर मिलाओ | Flip cards to find pairs of Indian animals (tiger, peacock, elephant). Score = pairs. | TODO |
-| 58 | math-monster | Math Monster | मैथ मॉन्स्टर | A friendly monster asks sums; tap the right answer before the timer. Score = correct. | TODO |
-| 59 | abc-balloons | Letter Balloons | अक्षर गुब्बारे | Pop letter balloons in order: A–Z or अ–ज्ञ. Score = letters. | TODO |
-| 60 | varnamala-train | Varnamala Train | वर्णमाला रेल | Drag Hindi letters onto train carriages in the right order. Score = trains done. | TODO |
-| 61 | colouring-book | Colouring Book | रंग भरो | Tap areas of line drawings to fill with colour; save picture to device. Score = pictures. | TODO |
-| 62 | shape-sorter | Shape Sorter | आकार मिलाओ | Drag shapes into matching holes, then colours, then sizes. Score = correct. | TODO |
-| 63 | count-mangoes | Count the Mangoes | आम गिनो | Count fruits on a tree and tap the number. Score = correct. | TODO |
-| 64 | tables-race | Times Tables Race | पहाड़े रेस | Answer times-table questions to make your car go faster. Score = correct. | TODO |
-| 65 | read-clock | Read the Clock | घड़ी पढ़ो | Set the clock hands to the time shown, or pick the right time. Score = correct. | TODO |
-| 66 | shadow-guess | Guess the Shadow | परछाई पहचानो | A shadow appears; tap the animal or object that made it. Score = correct. | TODO |
-| 67 | kids-piano | Kids Piano | बच्चों का पियानो | Colourful piano with animal keys; follow-the-lights songs (public-domain tunes only). Score = songs played. | TODO |
-| 68 | puppy-care | Puppy Care | पिल्ले की देखभाल | Feed, bathe and play with a cute puppy; it grows over days. Score = happiness. | TODO |
+| 57 | memory-animals | Memory Match | जानवर मिलाओ | Flip cards to find pairs of Indian animals (tiger, peacock, elephant). Score = pairs. | DONE |
+| 58 | math-monster | Math Monster | मैथ मॉन्स्टर | A friendly monster asks sums; tap the right answer before the timer. Score = correct. | DONE |
+| 59 | abc-balloons | Letter Balloons | अक्षर गुब्बारे | Pop letter balloons in order: A–Z or अ–ज्ञ. Score = letters. | DONE |
+| 60 | varnamala-train | Varnamala Train | वर्णमाला रेल | Drag Hindi letters onto train carriages in the right order. Score = trains done. | DONE |
+| 61 | colouring-book | Colouring Book | रंग भरो | Tap areas of line drawings to fill with colour; save picture to device. Score = pictures. | DONE |
+| 62 | shape-sorter | Shape Sorter | आकार मिलाओ | Drag shapes into matching holes, then colours, then sizes. Score = correct. | DONE |
+| 63 | count-mangoes | Count the Mangoes | आम गिनो | Count fruits on a tree and tap the number. Score = correct. | DONE |
+| 64 | tables-race | Times Tables Race | पहाड़े रेस | Answer times-table questions to make your car go faster. Score = correct. | DONE |
+| 65 | read-clock | Read the Clock | घड़ी पढ़ो | Set the clock hands to the time shown, or pick the right time. Score = correct. | DONE |
+| 66 | shadow-guess | Guess the Shadow | परछाई पहचानो | A shadow appears; tap the animal or object that made it. Score = correct. | DONE |
+| 67 | kids-piano | Kids Piano | बच्चों का पियानो | Colourful piano with animal keys; follow-the-lights songs (public-domain tunes only). Score = songs played. | DONE |
+| 68 | puppy-care | Puppy Care | पिल्ले की देखभाल | Feed, bathe and play with a cute puppy; it grows over days. Score = happiness. | DONE |
 
 ## Idle & Simulation (10)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 69 | mithai-shop | Mithai Shop | मिठाई की दुकान | Make and sell sweets to customers, upgrade kitchen, open new counters. Score = coins/day. | TODO |
-| 70 | dhaba-tycoon | Dhaba Tycoon | ढाबा टाइकून | Highway dhaba: serve truckers parathas and lassi, hire cooks, idle income. Score = coins/day. | TODO |
-| 71 | kirana-store | Kirana Store | किराना स्टोर | Stock shelves, serve customers, expand from small shop to supermarket. Score = coins/day. | TODO |
-| 72 | farm-valley | Farm Valley | खेत घाटी | Plant, water and harvest crops; sell at the mandi; unlock fields. Score = harvest value. | TODO |
-| 73 | auto-fleet | Auto Rickshaw Fleet | ऑटो फ़्लीट | Buy autos, assign routes, upgrade to e-rickshaws; idle earnings. Score = coins. | TODO |
-| 74 | dairy-farm | Dairy Farm | डेयरी फ़ार्म | Look after cows, collect milk, make paneer and ghee to sell. Score = coins/day. | TODO |
-| 75 | barber-shop | Hair Salon | नाई की दुकान | Cut, colour and style customers' hair to match the request card. Score = stars. | TODO |
-| 76 | mehndi-designer | Mehndi Designer | मेहंदी डिज़ाइन | Draw or stamp mehndi patterns on a hand; customers rate the design. Score = stars. | TODO |
-| 77 | dress-up-wedding | Wedding Dress Up | शादी श्रृंगार | Choose outfits, jewellery and colours for a bride or groom look. Score = stars. | TODO |
-| 78 | cake-maker | Cake Maker | केक बनाओ | Mix, bake, layer and decorate cakes to match orders. Score = stars. | TODO |
+| 69 | mithai-shop | Mithai Shop | मिठाई की दुकान | Make and sell sweets to customers, upgrade kitchen, open new counters. Score = coins/day. | DONE |
+| 70 | dhaba-tycoon | Dhaba Tycoon | ढाबा टाइकून | Highway dhaba: serve truckers parathas and lassi, hire cooks, idle income. Score = coins/day. | DONE |
+| 71 | kirana-store | Kirana Store | किराना स्टोर | Stock shelves, serve customers, expand from small shop to supermarket. Score = coins/day. | DONE |
+| 72 | farm-valley | Farm Valley | खेत घाटी | Plant, water and harvest crops; sell at the mandi; unlock fields. Score = harvest value. | DONE |
+| 73 | auto-fleet | Auto Rickshaw Fleet | ऑटो फ़्लीट | Buy autos, assign routes, upgrade to e-rickshaws; idle earnings. Score = coins. | DONE |
+| 74 | dairy-farm | Dairy Farm | डेयरी फ़ार्म | Look after cows, collect milk, make paneer and ghee to sell. Score = coins/day. | DONE |
+| 75 | barber-shop | Hair Salon | नाई की दुकान | Cut, colour and style customers' hair to match the request card. Score = stars. | DONE |
+| 76 | mehndi-designer | Mehndi Designer | मेहंदी डिज़ाइन | Draw or stamp mehndi patterns on a hand; customers rate the design. Score = stars. | DONE |
+| 77 | dress-up-wedding | Wedding Dress Up | शादी श्रृंगार | Choose outfits, jewellery and colours for a bride or groom look. Score = stars. | DONE |
+| 78 | cake-maker | Cake Maker | केक बनाओ | Mix, bake, layer and decorate cakes to match orders. Score = stars. | DONE |
 
 ## Festival (8)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 79 | diya-connect | Diya Connect | दीया जोड़ो | Draw paths linking same-colour diyas without crossing (Diwali). Score = level. | TODO |
-| 80 | holi-splash | Holi Splash | होली रंग | Throw colour balloons at friends popping up in windows; everyone laughs. Score = splashes. | TODO |
-| 81 | rangoli-maker | Rangoli Maker | रंगोली बनाओ | Mirror-symmetry drawing tool for rangoli; fill with colours and diyas. Score = designs. | TODO |
-| 82 | modak-catch | Modak Catch | मोदक पकड़ो | Catch falling modaks in a plate during Ganesh Utsav; golden modak = bonus. Score = modaks. | TODO |
-| 83 | dahi-handi | Dahi Handi | दही हांडी | Stack govindas with timing to build a pyramid and reach the pot. Score = height. | TODO |
-| 84 | rakhi-maker | Rakhi Maker | राखी बनाओ | Design a rakhi with threads, beads and charms. Score = designs. | TODO |
-| 85 | christmas-gifts | Christmas Gift Drop | क्रिसमस गिफ़्ट | Fly a sleigh and drop gifts into chimneys. Score = gifts delivered. | TODO |
-| 86 | eid-lanterns | Eid Lanterns | ईद लालटेन | Match glowing lanterns by colour and pattern on a moonlit street. Score = level. | TODO |
+| 79 | diya-connect | Diya Connect | दीया जोड़ो | Draw paths linking same-colour diyas without crossing (Diwali). Score = level. | DONE |
+| 80 | holi-splash | Holi Splash | होली रंग | Throw colour balloons at friends popping up in windows; everyone laughs. Score = splashes. | DONE |
+| 81 | rangoli-maker | Rangoli Maker | रंगोली बनाओ | Mirror-symmetry drawing tool for rangoli; fill with colours and diyas. Score = designs. | DONE |
+| 82 | modak-catch | Modak Catch | मोदक पकड़ो | Catch falling modaks in a plate during Ganesh Utsav; golden modak = bonus. Score = modaks. | DONE |
+| 83 | dahi-handi | Dahi Handi | दही हांडी | Stack govindas with timing to build a pyramid and reach the pot. Score = height. | DONE |
+| 84 | rakhi-maker | Rakhi Maker | राखी बनाओ | Design a rakhi with threads, beads and charms. Score = designs. | DONE |
+| 85 | christmas-gifts | Christmas Gift Drop | क्रिसमस गिफ़्ट | Fly a sleigh and drop gifts into chimneys. Score = gifts delivered. | DONE |
+| 86 | eid-lanterns | Eid Lanterns | ईद लालटेन | Match glowing lanterns by colour and pattern on a moonlit street. Score = level. | DONE |
 
 ## Devotional (4) – calm, respectful, no failure screens
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 87 | mala-jaap | Mala Jaap 108 | माला जाप 108 | Tap to move each bead of a 108-bead mala with a soft bell; choose the mantra text shown. Score = malas completed. | TODO |
-| 88 | temple-bell-rhythm | Temple Bell Rhythm | घंटी ताल | Tap bells and drums in rhythm to a gentle aarti beat. Score = accuracy. | TODO |
-| 89 | aarti-thali | Aarti Thali | आरती थाली | Circle your finger smoothly to perform aarti; flame glows brighter with smooth circles. Score = smoothness. | TODO |
-| 90 | gau-seva | Gau Seva | गौ सेवा | Feed and care for cows at a gaushala; idle game, gentle music. Score = seva points. | TODO |
+| 87 | mala-jaap | Mala Jaap 108 | माला जाप 108 | Tap to move each bead of a 108-bead mala with a soft bell; choose the mantra text shown. Score = malas completed. | DONE |
+| 88 | temple-bell-rhythm | Temple Bell Rhythm | घंटी ताल | Tap bells and drums in rhythm to a gentle aarti beat. Score = accuracy. | DONE |
+| 89 | aarti-thali | Aarti Thali | आरती थाली | Circle your finger smoothly to perform aarti; flame glows brighter with smooth circles. Score = smoothness. | DONE |
+| 90 | gau-seva | Gau Seva | गौ सेवा | Feed and care for cows at a gaushala; idle game, gentle music. Score = seva points. | DONE |
 
 ---
 

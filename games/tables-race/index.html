@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Times Tables Race</title>
+<meta name="claude:search" content="Times Tables Race is a maths game for children. Answer times table questions to make your car zoom ahead of two friendly racers to the chequered flag. With English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#bde8ff;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "tablesrace", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"); let ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- shared base: text, title screen, options, levels, keyboard ----------
+const TXT = {
+  en: { go: "PLAY", best: "Best", newBest: "New best!", again: "Play again", done: "Well done!", level: "Level", next: "Next level", menu: "Menu" },
+  hi: { go: "खेलो", best: "सर्वश्रेष्ठ", newBest: "नया रिकॉर्ड!", again: "फिर से खेलो", done: "शाबाश!", level: "लेवल", next: "अगला लेवल", menu: "मेन्यू" }
+};
+let L = TXT.en, GAME = null, keys = {}, cur = null, focus = null, held = false, result = 0;
+const words = (en, hi) => { Object.assign(TXT.en, en); Object.assign(TXT.hi, hi); };
+const wide = () => VW > 150, hindi = () => L === TXT.hi, opt = () => clamp(D.o || 0, 0, L.opts ? L.opts.length - 1 : 0);
+const lvl = () => clamp(D.lv || 1, 1, Math.min(GAME.levels || 1, D.max || 1));
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const int = (n) => Math.floor(Math.random() * n);
+const good = (x, y) => { tune([660, 880], 0.07, 0.16, 0.13); if (x !== undefined) burst(x, y, PARTY, 12, 34); };
+const oops = () => { tone(300, 0.12, "sine", 0.12, 240); tone(250, 0.16, "sine", 0.12, 200, 0.12); };
+
+function start() { newBest = false; held = false; focus = null; parts = []; pops = []; GAME.reset(); go("play"); tune([523, 659, 784], 0.09); }
+function finish(score) {                                              // the round is over: keep the best, celebrate, send the score
+  if (state !== "play") return; held = false; result = Math.round(score); go("done"); newBest = result > D.best; if (newBest) D.best = result;
+  if (GAME.levels) { D.max = Math.max(D.max || 1, Math.min(GAME.levels, lvl() + 1)); }
+  if (!GAME.calm) confetti(44); tune([523, 659, 784, 1047], 0.14, 0.3); endRound(result);
+}
+function press(id) {
+  if (state === "play") { if (GAME.press) GAME.press(id); return; }
+  if (id === "go") start();
+  else if (id === "again") { if (GAME.levels) D.lv = lvl() % GAME.levels + 1; start(); }
+  else if (id === "menu") { save(); parts = []; go("title"); }
+  else if (id[0] === "o") { D.o = +id.slice(1); save(); }
+  else if (id === "l-" || id === "l+") { D.lv = clamp(lvl() + (id === "l+" ? 1 : -1), 1, Math.min(GAME.levels, D.max || 1)); save(); }
+}
+function down(x, y) { cur = null; focus = null; if (state === "play") { held = true; if (GAME.down) GAME.down(x, y); } }
+function move(x, y) { if (state === "play" && GAME.move) GAME.move(x, y, held); }
+function up() { if (held) { held = false; if (state === "play" && GAME.up) GAME.up(); } }
+function key(k, on) {                                                 // arrows or WASD, Space or Enter = OK
+  k = { w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight", enter: "ok", " ": "ok" }[k.toLowerCase()] || k; const was = keys[k]; keys[k] = on;
+  if (state !== "play") { if (on) { const s = k === "ArrowLeft" ? -1 : k === "ArrowRight" ? 1 : 0; if (k === "ok" && (state === "title" || stT > 1)) press(state === "title" ? "go" : "again"); else if (s && state === "title") { if (GAME.levels) press(s < 0 ? "l-" : "l+"); else if (L.opts) { D.o = (opt() + s + L.opts.length) % L.opts.length; save(); } } } return; }
+  if (GAME.key) { GAME.key(k, on); return; }
+  if (GAME.nav) {                                                     // arrows jump from button to button
+    if (!on || !btns.length) return; const b = btns.find((b) => b.id === focus); if (!b) { focus = btns[0].id; return; } if (k === "ok") { press(b.id); return; }
+    const dx = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0; let best = 1e9;
+    for (const c of btns) { const a = (c.x - b.x) * dx + (c.y - b.y) * dy, o = Math.abs((c.x - b.x) * dy) + Math.abs((c.y - b.y) * dx); if (c !== b && a > 1 && a + o * 2 < best) { best = a + o * 2; focus = c.id; } }
+  } else {                                                            // arrows move a pointer, Space presses or drags
+    if (!cur) { cur = [0, VH * 0.55]; return; } if (k !== "ok") return;
+    if (on) { const b = btns.find((b) => Math.abs(cur[0] - b.x) < b.w / 2 && Math.abs(cur[1] - b.y) < b.h / 2); if (b) press(b.id); else { held = true; if (GAME.down) GAME.down(...cur); } } else if (was) up();
+  }
+}
+
+// ---------- shared drawing ----------
+function pill(s, x, y, w, h, col, tc) { box(x - w / 2, y - h / 2 + 0.9, w, h, h / 2, INK); box(x - w / 2, y - h / 2, w, h, h / 2, col || "#fff", INK, 0.9); txt(s, x, y + h * 0.04, h * 0.58, tc || INK, "center", w - h * 0.5); }
+function hud(a, b, c) { const m = Math.min(VW / 2, 110), w = c ? 29 : 34; pill(a, -m + w / 2 + 3, 9, w, 11); if (b) pill(b, m - w / 2 - 3, 9, w, 11); if (c) pill(c, 0, 9, 32, 11, "#ffe9a8"); }
+function bar(x, y, w, h, f, col) { box(x - w / 2, y - h / 2, w, h, h / 2, INK); const q = (w - 1.4) * clamp(f, 0, 1); if (q > h) box(x - w / 2 + 0.7, y - h / 2 + 0.7, q, h - 1.4, h / 2 - 0.7, col || "#5fd37a"); }
+function lines(s, w, size) { ctx.font = `800 ${size}px ${FONT}`; const out = [""]; for (const q of s.split(" ")) { const n = out[out.length - 1]; if (n && ctx.measureText(n + " " + q).width > w) out.push(q); else out[out.length - 1] = n ? n + " " + q : q; } return out; }
+function para(s, x, y, size, col, w, stroke) { const a = lines(s, w, size); a.forEach((q, i) => txt(q, x, y + (i - (a.length - 1) / 2) * size * 1.25, size, col, "center", w, stroke)); }
+function eyes(x, y, d, r, o) { for (const q of [-d, d]) { if (o === "happy") arc(x + q, y + r * 0.5, r * 1.1, Math.PI, 0, INK, r * 0.8); else { circ(x + q, y, r, INK); circ(x + q + r * 0.3, y - r * 0.35, r * 0.32, "#fff"); } } }
+function smile(x, y, r, w) { arc(x, y, r, 0.25, Math.PI - 0.25, INK, w || r * 0.4); }
+function chips(x, y, w) { const a = L.opts, n = a.length, c = (w + 2) / n; a.forEach((s, i) => { const X = x - w / 2 + c * (i + 0.5) - 1; button("o" + i, X, y, c - 2, 11.5, "", i === opt() ? "#ffd23f" : "#dfe8f0"); txt(s, X, y + 0.4, 5.6, INK, "center", c - 5); }); }
+function drawTitle(t) {
+  const w = wide(), two = L.title2, h = hindi(), p = 1 + Math.sin(t * 4) * 0.03, set = L.opts || GAME.levels; let x = 0, y;
+  if (w) { txt(two ? `${L.title} ${two}` : L.title, 0, 19, 20, "#ffe14d", "center", VW - 14, INK); GAME.art(-VW * 0.22, 95, Math.min(112, VW * 0.42), t); x = VW * 0.22; y = set ? 92 : 84; }
+  else {
+    txt(L.title, 0, h ? 18 : 15, h ? 17 : 19, "#ffe14d", "center", VW - 8, INK); if (two) txt(two, 0, h ? 38 : 33, h ? 16 : 17, "#fff", "center", VW - 8, INK); y = Math.min(VH - 42, VH - 27 - 7.1 * lines(L.how, VW - 8, 5.8).length); const a = two ? (h ? 49 : 45) : 29, b = y - (set ? 27 : 11); GAME.art(0, (a + b) / 2, Math.min(94, b - a), t);
+  }
+  const cw = w ? VW * 0.42 : VW - 8;
+  if (L.opts) chips(x, y - 18, Math.min(cw, 94)); else if (GAME.levels) { pill(`${L.level} ${lvl()}`, x, y - 18, 44, 11.5, "#fff"); if (lvl() > 1) button("l-", x - 32, y - 18, 13, 11.5, "◀"); if (lvl() < Math.min(GAME.levels, D.max || 1)) button("l+", x + 32, y - 18, 13, 11.5, "▶"); }
+  button("go", x, y, 54 * p, 17 * p, L.go); const n = lines(L.how, cw, 5.8).length; para(L.how, x, y + 15 + n * 3.4, 5.8, "#fff", cw, INK); if (D.best) txt(`${L.best}: ${D.best}`, x, y + 20 + n * 7, 5.8, "#ffe14d", "center", cw, INK);
+}
+function update(dt) {
+  if (state === "play") {
+    if (cur && !GAME.key) { const v = (keys.ok ? 60 : 95) * dt, dx = (keys.ArrowRight ? v : 0) - (keys.ArrowLeft ? v : 0), dy = (keys.ArrowDown ? v : 0) - (keys.ArrowUp ? v : 0); if (dx || dy) { cur = [clamp(cur[0] + dx, -VW / 2 + 3, VW / 2 - 3), clamp(cur[1] + dy, 3, VH - 3)]; move(...cur); } }
+    GAME.tick(dt);
+  } else if (GAME.idle) GAME.idle(dt);
+}
+function draw(t) {
+  if (state === "title") { GAME.back(t); drawTitle(t); drawParts(); return; }
+  GAME.draw(t); drawParts(); drawPops();
+  const b = focus && btns.find((b) => b.id === focus); if (b && state === "play") { rr(b.x - b.w / 2 - 1.5, b.y - b.h / 2 - 1.5, b.w + 3, b.h + 3, b.h * 0.35); ctx.lineWidth = 1.4; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 0.5; ctx.strokeStyle = INK; ctx.stroke(); }
+  if (cur && state === "play" && !GAME.key) { arc(cur[0], cur[1], 4, 0, 7, "#fff", 1.6); arc(cur[0], cur[1], 4, 0, 7, INK, 0.6); circ(cur[0], cur[1], 0.8, INK); }
+  if (state === "done") { btns = []; const again = L.again; if (GAME.levels && lvl() < GAME.levels) L.again = L.next; finishPanel(result, L.score, GAME.info ? GAME.info() : []); L.again = again; if (L.opts || GAME.levels) button("menu", 0, (VH + 108) / 2 + 9, 32, 10, L.menu, "#dfe8f0"); }
+}
+
+words({ title: "Times Tables", title2: "Race", how: "Answer the times tables to make your car zoom ahead! First to the flag wins.", opts: ["2 to 5", "2 to 10", "Mixed up to 12"], yes: ["Zoom!", "Vroom!", "Right!"], no: "Oops!", done: "What a race!", score: "right answers", place: ["You won!", "2nd place", "3rd place"], pos: "Place" },
+  { title: "पहाड़े", title2: "रेस", how: "पहाड़ों के सही जवाब दो और गाड़ी को आगे भगाओ! झंडे तक पहले पहुँचो।", opts: ["2 से 5", "2 से 10", "12 तक मिले-जुले"], yes: ["ज़ूम!", "व्रूम!", "सही!"], no: "उफ़!", done: "क्या रेस थी!", score: "सही जवाब", place: ["तुम जीते!", "दूसरे स्थान", "तीसरे स्थान"], pos: "स्थान" });
+const GOAL = 100;
+let me = 0, rv = [], a = 0, b = 0, ans = 0, ch = [], tried = {}, right = 0, T = 0, boost = 0, waitT = 0, endT = 0, rank = 0, wob = {};
+function ask() { const k = opt(), r = k === 0 ? [2, 5] : k === 1 ? [2, 10] : [2, 12]; a = r[0] + int(r[1] - r[0] + 1); b = 1 + int(k === 2 ? 12 : 10); ans = a * b; const s = new Set([ans]); for (const v of shuffle([ans + a, ans - a, ans + b, ans - b, ans + 1, ans - 1, ans + 10, ans - 2])) { if (s.size >= 4) break; if (v > 0) s.add(v); } ch = shuffle([...s]); tried = {}; wob = {}; }
+const lane = (i) => (wide() ? 30 : VH * 0.12) + i * (wide() ? 25 : 19);
+function racer(x, y, c, s, t, fast) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); oval(0, 4.5, 11, 2, "rgba(0,0,0,.2)"); box(-10, -3, 20, 6, 3, c, INK, 0.7); box(-4, -7, 9, 5, 2.5, c, INK, 0.7); box(-2, -6.2, 5.5, 3.4, 1.2, "#bfeaff"); for (const d of [-6, 6]) { circ(d, 3.5, 2.8, INK); circ(d, 3.5, 1.3, "#d8dde8"); } circ(-1, -8, 2, "#e8b48a"); if (fast) for (let i = 0; i < 3; i++) path([[-13 - i * 3, -2 + i * 2], [-17 - i * 3, -2 + i * 2]], "rgba(255,255,255,.85)", 0.8); ctx.restore(); }
+GAME = {
+  nav: true, reset() { me = 0; rv = [{ x: 0, v: [4.6, 5, 5.5][opt()] }, { x: 0, v: [3.8, 4.3, 4.6][opt()] }]; right = 0; T = 0; boost = 0; waitT = 0; endT = 0; rank = 0; ask(); },
+  press(id) { if (id[0] !== "n" || endT) return; const v = ch[+id.slice(1)]; if (tried[v]) return; if (v === ans) { tried[v] = 1; right++; boost = 1.1; say(any(L.yes), 0, VH * 0.5, 10, "#ffe14d"); tune([523, 784], 0.05); setTimeout(ask, 250); } else { tried[v] = 2; wob[v] = 0.5; say(L.no, 0, VH * 0.5, 8, "#fff"); oops(); } },
+  tick(dt) {
+    T += dt; for (const k in wob) wob[k] = Math.max(0, wob[k] - dt); if (endT) { if ((endT -= dt) <= 0) { endT = 0; finish(right); } return; } boost = Math.max(0, boost - dt); me += (1.2 + boost * 9) * dt; for (const r of rv) r.x += r.v * dt * (0.9 + Math.sin(T * 0.7 + r.v) * 0.1);
+    if (me >= GOAL || rv.some((r) => r.x >= GOAL)) { rank = rv.filter((r) => r.x > me).length; endT = 1.8; say(L.place[rank], 0, VH * 0.5, 12, "#ffe14d"); if (!rank) confetti(40); tune([523, 659, 784, 1047], 0.09); }
+  },
+  back(t) { sky(["#7fd0ff", "#bde8ff", "#eafaff"]); const y0 = lane(0) - 12, y1 = lane(2) + 12; ctx.fillStyle = "#8fd06e"; ctx.fillRect(-VW / 2 - 1, y0 - 8, VW + 2, VH); box(-VW / 2 - 1, y0, VW + 2, y1 - y0, 0, "#6b7088"); for (let i = 1; i < 3; i++) for (let x = -VW / 2; x < VW / 2; x += 10) path([[x, (lane(i - 1) + lane(i)) / 2], [x + 5, (lane(i - 1) + lane(i)) / 2]], "rgba(255,255,255,.6)", 0.7); },
+  art(x, y, s, t) { racer(x - s * 0.1, y - s * 0.15, "#ff4f5f", s * 0.026, t, true); racer(x + s * 0.18, y + s * 0.18, "#3f8cff", s * 0.018, t); txt("7 × 8", x, y + s * 0.42, s * 0.16, "#ffe14d", "center", 0, INK); },
+  draw(t) {
+    GAME.back(t); const X = (v) => -VW / 2 + 14 + (v / GOAL) * (VW - 30), fx = X(GOAL) + 4; for (let i = 0; i < 6; i++) box(fx - 1.5, lane(0) - 10 + i * ((lane(2) - lane(0) + 20) / 6), 3, (lane(2) - lane(0) + 20) / 6, 0, i % 2 ? "#fff" : INK);
+    const z = wide() ? 1.5 : 1; racer(X(rv[0].x), lane(0), "#3f8cff", 0.9 * z, t); racer(X(me), lane(1), "#ff4f5f", z, t, boost > 0); racer(X(rv[1].x), lane(2), "#ffb020", 0.9 * z, t);
+    const w = wide(), qy = w ? VH - 44 : VH * 0.56; box(-44, qy - 13, 88, 26, 8, "#fffaf0", INK, 1); txt(`${a} × ${b} = ?`, 0, qy + 1, 15, INK, "center", 82);
+    ch.forEach((v, i) => { const Xb = w ? (i - 1.5) * 40 : ((i % 2) - 0.5) * 42, Y = w ? qy + 28 : qy + 30 + Math.floor(i / 2) * 25, q = tried[v], sh = Math.sin((wob[v] || 0) * 40) * 2; if (q || state !== "play") { box(Xb - 18 + sh, Y - 10.5, 36, 21, 7, q === 1 ? "#7dffa0" : q ? "#cfc8e0" : "#fff", INK, 0.8); txt(v, Xb + sh, Y + 1, 11, INK); } else { button("n" + i, Xb, Y, 36, 21, "", "#fff"); txt(v, Xb, Y + 1, 11, INK); } });
+    hud(`⭐ ${right}`, ""); if (T < 5 && state === "play") para(L.how, 0, w ? qy - 20 : qy - 22, 5.2, "#2f5f2a", VW - 10);
+  },
+  info: () => [["🏁", `${L.place[rank]}`]]
+};
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>
