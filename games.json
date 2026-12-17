@@ -350,5 +350,38 @@
     "tags": ["kids"],
     "color": "#2f9aa8",
     "emoji": "🔷"
+  },
+  {
+    "slug": "tile-match-zoo",
+    "title": "Tile Match Zoo",
+    "title_hi": "टाइल मैच ज़ू",
+    "desc": "Tap animal tiles from the pile. Three of the same fly away!",
+    "desc_hi": "ढेर से जानवरों की टाइलें छुओ। एक जैसे तीन उड़ जाएँगे!",
+    "category": "Puzzle",
+    "tags": ["kids"],
+    "color": "#79c860",
+    "emoji": "🦁"
+  },
+  {
+    "slug": "spot-difference",
+    "title": "Spot the Difference",
+    "title_hi": "अंतर ढूँढो",
+    "desc": "Two pictures, five changes. Can you find them all in time?",
+    "desc_hi": "दो तस्वीरें, पाँच बदलाव। क्या समय पर सब ढूँढ पाओगे?",
+    "category": "Puzzle",
+    "tags": ["kids"],
+    "color": "#3f8fb8",
+    "emoji": "🔎"
+  },
+  {
+    "slug": "ludo",
+    "title": "Ludo",
+    "title_hi": "लूडो",
+    "desc": "Roll the dice and race your tokens home against friendly players.",
+    "desc_hi": "पासा फेंको और दोस्तों से पहले अपनी गोटियाँ घर लाओ।",
+    "category": "Board",
+    "tags": ["kids", "india"],
+    "color": "#2f6f8f",
+    "emoji": "🎲"
   }
 ]

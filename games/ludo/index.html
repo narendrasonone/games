@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ludo</title>
+<meta name="claude:search" content="Ludo is the classic family board game of dice and tokens. Play with one, two or three friendly computer players, roll the animated dice, bring your tokens out with a six and race them all home, in a quick or full game. Similar to traditional Indian and family dice board games, with English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#2f6f8f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "ludo", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"); let ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Ludo", go: "PLAY", cont: "CONTINUE", fresh: "New game", how: "Roll a 6 to come out.|Bring all your tokens home first!", players: "players", quick: "Quick", full: "Full", names: ["You", "Mithu", "Sheru", "Gaju"], tap: "Your turn! Tap the dice", pick: "Tap a token to move", turn: "'s turn", none: "No move this time", six: "Six! Roll again", three: "Three sixes! Next player", back: "Back to base!", home: "Home!", out: "Out we go!", won: "You Won!", lost: "Good Game!", first: " got home first!", lab: "Wins", place: ["1st place", "2nd place", "3rd place", "4th place"], rolls: "Rolls", done: "", best: "Best winning streak", newBest: "New best streak!", again: "Play again" },
+  hi: { title: "लूडो", go: "खेलो", cont: "आगे खेलो", fresh: "नया खेल", how: "छह आने पर गोटी बाहर निकलेगी।|अपनी सारी गोटियाँ पहले घर लाओ!", players: "खिलाड़ी", quick: "छोटा खेल", full: "पूरा खेल", names: ["तुम", "मिठू", "शेरू", "गजू"], tap: "तुम्हारी बारी! पासा छुओ", pick: "चलाने के लिए गोटी छुओ", turn: " की बारी", none: "इस बार कोई चाल नहीं", six: "छह! फिर से फेंको", three: "तीन बार छह! अगला खिलाड़ी", back: "वापस घर से!", home: "घर पहुँचे!", out: "चलो बाहर!", won: "तुम जीत गए!", lost: "बढ़िया खेल!", first: " सबसे पहले घर पहुँचा!", lab: "जीत", place: ["पहला स्थान", "दूसरा स्थान", "तीसरा स्थान", "चौथा स्थान"], rolls: "पासे", done: "", best: "लगातार सबसे ज़्यादा जीत", newBest: "जीत का नया रिकॉर्ड!", again: "फिर से खेलो" }
+};
+let L = TXT.en;
+
+// ---------- board ---------- 15 x 15 squares. Seats: 0 you (bottom left), then clockwise. A token's place: -1 base, 0-50 the ring, 51-55 its own lane, 56 home
+const COL = ["#ff5060", "#2fb96c", "#ffc32b", "#3f8cff"], PALE = ["#ffd0d4", "#c4f0d4", "#ffeeb8", "#cfe2ff"], START = [39, 0, 13, 26], BASE = [[0, 9], [0, 0], [9, 0], [9, 9]], HOME = 56, RING = [];
+(() => { const run = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) RING.push([x + dx * i, y + dy * i]); }; run(1, 6, 1, 0, 5); run(6, 5, 0, -1, 6); run(7, 0, 1, 0, 2); run(8, 1, 0, 1, 5); run(9, 6, 1, 0, 6); run(14, 7, 0, 1, 2); run(13, 8, -1, 0, 5); run(8, 9, 0, 1, 6); run(7, 14, -1, 0, 2); run(6, 13, 0, -1, 5); run(5, 8, -1, 0, 6); run(0, 7, 0, -1, 2); })();
+const ringAt = (s, p) => (START[s] + p) % 52, isSafe = (r) => r % 13 === 0 || r % 13 === 8;
+const lane = (s, i) => [[7, 13 - i], [1 + i, 7], [7, 1 + i], [13 - i, 7]][s];
+function place(s, p, i) { if (p < 0) { const b = BASE[s]; return [b[0] + (i % 2 ? 4 : 2), b[1] + (i > 1 ? 4 : 2)]; } const c = p > 50 ? lane(s, p - 51) : RING[ringAt(s, p)]; return [c[0] + 0.5, c[1] + 0.5]; }
+
+// ---------- rules ----------
+let seats = [0, 2], toks = [[], [], [], []], turn = 0, phase = "roll", pt = 0, dice = 6, sixes = 0, rolls = 0, mv = null, opts = [], sel = 0, useKeys = false, msg = "", winner = -1, spin = 0, again = false, rank = 0;
+const moves = (T, s, d) => T[s].map((p, i) => i).filter((i) => (T[s][i] < 0 ? d === 6 : T[s][i] + d <= HOME));
+const hits = (T, s, p) => { const out = []; if (p < 0 || p > 50) return out; const r = ringAt(s, p); if (isSafe(r)) return out; for (let q = 0; q < 4; q++) if (q !== s) T[q].forEach((v, i) => { if (v >= 0 && v <= 50 && ringAt(q, v) === r) out.push([q, i]); }); return out; };
+const danger = (T, s, p) => { if (p < 0 || p > 50 || isSafe(ringAt(s, p))) return 0; let n = 0; for (let q = 0; q < 4; q++) if (q !== s) for (const v of T[q]) if (v >= 0 && v <= 50) { const d = (ringAt(s, p) - ringAt(q, v) + 52) % 52; if (d > 0 && d < 7 && v + d <= 50) n++; } return n; };
+function choose(T, s, d, list) {                                      // how a computer friend picks: sensible, and now and then just for fun
+  if (Math.random() < 0.2) return any(list); let b = list[0], bs = -1e9; for (const i of list) { const p = T[s][i], q = p < 0 ? 0 : p + d, v = (q === HOME ? 60 : 0) + hits(T, s, q).length * 45 + (p < 0 ? 40 : 0) + (q > 50 && p <= 50 ? 30 : 0) + (danger(T, s, p) - danger(T, s, q)) * 16 + (q <= 50 && isSafe(ringAt(s, q)) ? 12 : 0) + q * 0.3 + Math.random(); if (v > bs) { bs = v; b = i; } } return b;
+}
+const plain = () => toks.map((a) => a.map((t) => t.p));
+D.wins = 0; D.run = 0; D.n = 4; D.q = 1; D.g = null;
+
+// ---------- game flow ----------
+function setup(T, n) { seats = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3]; toks = T.map((a, s) => a.map((p, i) => { const [x, y] = place(s, p, i); return { p, x, y, z: 0, k: 1 }; })); mv = null; winner = -1; parts = []; pops = []; newBest = false; go("play"); }
+function start() { const n = D.n, on = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3]; setup([0, 1, 2, 3].map((s) => (on.includes(s) ? (D.q ? [0, -1] : [-1, -1, -1, -1]) : [])), n); rolls = 0; turn = 0; begin(0); tune([392, 523, 659], 0.09); }
+function resume() { const g = D.g; setup(g.t, g.n); rolls = g.r; begin(g.s); }
+function begin(s) { turn = s; sixes = 0; ask(); }
+function ask() { phase = "roll"; pt = 0; again = false; msg = turn ? L.names[turn] + L.turn : L.tap; D.g = { n: seats.length, t: plain(), s: turn, r: rolls }; save(); }
+function throwDice() { phase = "spin"; pt = 0; if (!turn) rolls++; dice = 1 + Math.floor(Math.random() * 6); noise(0.12, 1800, 0.1); }
+function landed() {
+  tone(300 + dice * 50, 0.1, "triangle", 0.14); sixes = dice === 6 ? sixes + 1 : 0; if (sixes === 3) { msg = L.three; phase = "wait"; pt = 0; again = false; return; }
+  again = dice === 6; opts = moves(plain(), turn, dice); if (!opts.length) { msg = L.none; phase = "wait"; pt = 0; return; } if (dice === 6) msg = L.six; phase = "pick"; pt = 0; const t = plain()[turn], same = opts.every((i) => t[i] === t[opts[0]]); sel = opts[0]; if (!turn && !same) msg = L.pick; else if (!turn) opts = [opts[0]];
+}
+function send(i) { const t = toks[turn][i]; phase = "move"; pt = 0; mv = { i, left: t.p < 0 ? 1 : dice, u: 0, from: [t.x, t.y] }; if (t.p < 0) { tune([523, 784], 0.08); say(L.out, ...px(t.x, t.y - 1), 7, "#fff"); } }
+function arrive(t) {
+  const s = turn, hit = hits(plain(), s, t.p); if (hit.length) { again = true; for (const [q, i] of hit) { toks[q][i].p = -1; toks[q][i].back = 0.01; } say(L.back, ...px(t.x, t.y - 1), 8, "#ffe14d"); burst(...px(t.x, t.y), [COL[s], "#fff", "#ffe14d"], 12, 26, 8); tune([784, 659, 880], 0.07, 0.2, 0.13); }
+  if (t.p === HOME) { again = true; say(L.home, ...px(7.5, 5.5), 10, "#ffe14d"); burst(...px(t.x, t.y), [COL[s], "#fff", "#ffe14d"], 18, 30, 12); tune([659, 784, 1047], 0.08, 0.22, 0.15); if (toks[s].every((q) => q.p === HOME)) { finish(s); return; } } phase = "wait"; pt = hit.length ? -0.25 : 0.25;
+}
+function finish(s) { winner = s; const sum = (q) => toks[q].reduce((a, t) => a + t.p, 0), me = sum(0); rank = seats.filter((q) => q && (q === s || sum(q) > me)).length; if (!s) { D.wins++; D.run++; newBest = D.run > D.best; if (newBest) D.best = D.run; } else D.run = 0; D.g = null; save(); msg = s ? L.names[s] + L.first : L.won; go("win"); }
+function after() { if (again) { phase = "roll"; pt = 0; const k = sixes; ask(); sixes = k; if (!turn) msg = L.tap; } else begin(seats[(seats.indexOf(turn) + 1) % seats.length]); }
+function update(dt) {
+  if (state === "title") return; for (const a of toks) a.forEach((t) => { t.k = Math.max(1, t.k - dt * 2); }); toks.forEach((a, s) => a.forEach((t, i) => { if (t.back) { const [x, y] = place(s, -1, i), f = Math.min(1, dt * 7); t.x += (x - t.x) * f; t.y += (y - t.y) * f; t.back += dt; if (t.back > 0.9) { t.back = 0; t.x = x; t.y = y; } } }));
+  if (state === "win") { if (stT - dt < 0.3 && stT >= 0.3) { confetti(winner ? 30 : 90); tune(winner ? [523, 659, 784] : [523, 659, 784, 659, 784, 1047], 0.12, 0.26); } if (stT > 2.4) { go("done"); endRound(D.wins); } return; } if (state !== "play") return; pt += dt; const cpu = turn > 0;
+  if (phase === "roll") { if (cpu && pt > 0.55) throwDice(); } else if (phase === "spin") { if (Math.floor((pt - dt) * 12) !== Math.floor(pt * 12)) { spin = 1 + Math.floor(Math.random() * 6); tone(500 + Math.random() * 300, 0.03, "square", 0.025); } if (pt > 0.6) landed(); } else if (phase === "pick") { if (cpu) { if (pt > 0.45) send(choose(plain(), turn, dice, opts)); } else if (opts.length === 1 && pt > 0.4) send(opts[0]); }
+  else if (phase === "move") { const t = toks[turn][mv.i], n = place(turn, t.p + 1, mv.i); mv.u = Math.min(1, mv.u + dt * 7.5); t.x = mv.from[0] + (n[0] - mv.from[0]) * mv.u; t.y = mv.from[1] + (n[1] - mv.from[1]) * mv.u; t.z = Math.sin(mv.u * 3.14) * 0.55; if (mv.u >= 1) { t.p++; t.z = 0; tone(420 + (t.p % 12) * 22, 0.05, "triangle", 0.1); mv.from = n; mv.u = 0; if (--mv.left < 1) { mv = null; arrive(t); } } }
+  else if (phase === "wait" && pt > (again ? 0.4 : 0.75)) after();
+}
+
+// ---------- input ----------
+function press(id) { if (id === "go") { if (D.g) resume(); else start(); } else if (id === "fresh" || id === "again") start(); else if (id === "home") { go("title"); save(); } else if (id[0] === "n") { D.n = +id[1]; D.g = null; save(); } else if (id === "q1" || id === "q0") { D.q = +id[1]; D.g = null; save(); } }
+function down(x, y) { useKeys = false; if (state !== "play" || turn) return; if (phase === "roll") { throwDice(); return; } if (phase !== "pick" || opts.length < 2) return; let b = -1, bd = 1.3; const g = geo(); for (const i of opts) { const [a, c] = shown(0, i), d = Math.hypot((x - g.x) / g.s - a, (y - g.y) / g.s + 0.25 - c); if (d < bd) { bd = d; b = i; } } if (b >= 0) send(b); else tone(210, 0.07, "sine", 0.06); }
+function move() {} function up() {}
+function key(k, on) { if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title") { if (ok) { press("go"); useKeys = true; } return; } if (state === "done") { if (ok && stT > 1) start(); return; } if (state !== "play" || turn) return; useKeys = true; if (phase === "roll" && ok) throwDice(); else if (phase === "pick" && opts.length > 1) { if (ok) send(sel); else { const n = /^(ArrowLeft|ArrowUp|a|w)$/i.test(k) ? -1 : 1; sel = opts[(opts.indexOf(sel) + n + opts.length) % opts.length]; tone(520, 0.04, "sine", 0.07); } } }
+
+// ---------- drawing ----------
+const wide = () => VW > 140;
+function geo() { const w = wide(), b = w ? VH - 22 : Math.min(VW - 4, VH - 80); return { w, b, s: b / 15, x: -b / 2, y: w ? 17 : (VH - b) / 2 + 5 }; }
+const px = (x, y) => { const g = geo(); return [g.x + x * g.s, g.y + y * g.s]; };
+function shown(s, i) {                                                // tokens that share a square stand side by side
+  const t = toks[s][i]; if (mv && s === turn && i === mv.i) return [t.x, t.y, 1]; if (t.back || t.p < 0) return [t.x, t.y, t.back ? 1 : 1.15]; if (t.p === HOME) { const o = toks[s].filter((q) => q.p === HOME), n = toks[s].slice(0, i).filter((q) => q.p === HOME).length - (o.length - 1) / 2, d = [[0.62, 0], [0, 0.62], [0.62, 0], [0, 0.62]][s], c = [[7.5, 8.5], [6.5, 7.5], [7.5, 6.5], [8.5, 7.5]][s]; return [c[0] + d[0] * n, c[1] + d[1] * n, 0.66]; }
+  const all = []; toks.forEach((a, q) => a.forEach((v, j) => { if (!v.back && v.p >= 0 && v.p < HOME && !(mv && q === turn && j === mv.i) && Math.abs(v.x - t.x) < 0.1 && Math.abs(v.y - t.y) < 0.1) all.push(q * 4 + j); })); if (all.length < 2) return [t.x, t.y, 1]; const k = all.indexOf(s * 4 + i), n = all.length; return n === 2 ? [t.x + (k - 0.5) * 0.5, t.y, 0.82] : [t.x + (k % 2 - 0.5) * 0.5, t.y + (Math.floor(k / 2) % 2 - 0.5) * 0.46, 0.68];
+}
+function pawn(x, y, r, c, glow) {                                     // r = half a square
+  if (glow) { arc(x, y + r * 0.35, r * 1.02, 0, 6.3, INK, r * 0.42); arc(x, y + r * 0.35, r * 1.02, 0, 6.3, "#fff", r * 0.24); } oval(x, y + r * 0.62, r * 0.72, r * 0.3, INK); ctx.beginPath(); ctx.moveTo(x - r * 0.58, y + r * 0.56); ctx.quadraticCurveTo(x - r * 0.2, y, x - r * 0.22, y - r * 0.4); ctx.lineTo(x + r * 0.22, y - r * 0.4); ctx.quadraticCurveTo(x + r * 0.2, y, x + r * 0.58, y + r * 0.56); ctx.quadraticCurveTo(x, y + r * 0.84, x - r * 0.58, y + r * 0.56); ctx.fillStyle = c; ctx.fill(); ctx.lineJoin = "round"; ctx.lineWidth = r * 0.17; ctx.strokeStyle = INK; ctx.stroke();
+  circ(x, y - r * 0.55, r * 0.62, INK); circ(x, y - r * 0.55, r * 0.47, c); circ(x - r * 0.17, y - r * 0.6, r * 0.09, INK); circ(x + r * 0.17, y - r * 0.6, r * 0.09, INK); arc(x, y - r * 0.52, r * 0.2, 0.4, 2.74, INK, r * 0.08); oval(x - r * 0.2, y - r * 0.84, r * 0.13, r * 0.08, "rgba(255,255,255,.75)", -0.4);
+}
+const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+function die(x, y, s, v, rot, c) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); box(-s / 2, -s / 2 + s * 0.09, s, s, s * 0.22, INK); box(-s / 2, -s / 2, s, s, s * 0.22, "#fff", INK, s * 0.07); for (const p of PIPS[v]) circ((p % 3 - 1) * s * 0.27, (Math.floor(p / 3) - 1) * s * 0.27, s * 0.095, v === 1 ? "#ff5060" : c || INK); ctx.restore(); }
+function face(s, x, y, r) {
+  const b = (a, c, q, f) => { circ(x + a * r, y + c * r, q * r + 0.5, INK); circ(x + a * r, y + c * r, q * r - 0.3, f); }, e = (d, h) => { for (const k of [-1, 1]) circ(x + k * d * r, y + h * r, r * 0.11, INK); };
+  if (s === 0) { b(0, -0.1, 1, "#4a2c2a"); oval(x, y + r * 0.16, r * 0.8, r * 0.74, "#f0b98a"); oval(x - r * 0.3, y - r * 0.5, r * 0.5, r * 0.28, "#4a2c2a", -0.5); e(0.32, 0.08); arc(x, y + r * 0.2, r * 0.34, 0.3, 2.84, INK, 0.7); } else if (s === 1) { b(0, 0, 1, "#4fd08a"); for (const k of [-1, 1]) { circ(x + k * r * 0.4, y - r * 0.2, r * 0.3, "#fff"); circ(x + k * r * 0.36, y - r * 0.18, r * 0.15, INK); } poly([[x - r * 0.3, y + r * 0.05], [x + r * 0.3, y + r * 0.05], [x, y + r * 0.66]], "#ff5a4a", INK, 0.6); } else if (s === 2) { for (let i = 0; i < 9; i++) b(Math.cos(i * 0.7) * 0.76, Math.sin(i * 0.7) * 0.76, 0.38, "#e8802a"); circ(x, y, r * 0.88, "#e8802a"); circ(x, y + r * 0.06, r * 0.7, "#ffdb70"); e(0.28, -0.04); oval(x, y + r * 0.2, r * 0.14, r * 0.1, INK); arc(x, y + r * 0.24, r * 0.22, 0.3, 2.84, INK, 0.7); }
+  else { for (const k of [-1, 1]) { b(k * 0.9, -0.05, 0.5, "#8fb4ff"); circ(x + k * r * 0.94, y, r * 0.26, "#ffc0d4"); } b(0, -0.1, 0.8, "#a4c2ff"); path([[x, y + r * 0.1], [x, y + r * 0.8], [x + r * 0.3, y + r * 0.95]], INK, r * 0.5); path([[x, y + r * 0.05], [x, y + r * 0.8], [x + r * 0.3, y + r * 0.95]], "#a4c2ff", r * 0.3); e(0.34, -0.2); }
+}
+function drawBack() { sky(["#2f6f8f", "#3f8f9a", "#68b890"]); for (let i = 0; i < 14; i++) { const x = (hash(i) - 0.5) * VW * 1.1, y = hash(i + 30) * VH, s = 8 + hash(i + 9) * 8; ctx.save(); ctx.globalAlpha = 0.08; die(x, y, s, 1 + (i % 6), hash(i + 4) * 3, "#2f6f8f"); ctx.restore(); } }
+function drawBoard(x0, y0, b, on) {
+  const s = b / 15, sq = (c, r, f) => { ctx.fillStyle = f; ctx.fillRect(x0 + c * s, y0 + r * s, s, s); ctx.lineWidth = s * 0.06; ctx.strokeStyle = "rgba(29,26,74,.4)"; ctx.strokeRect(x0 + c * s, y0 + r * s, s, s); }; box(x0 - 1.4, y0 + 0.4, b + 2.8, b + 2.8, 4, INK); box(x0 - 1.4, y0 - 1.4, b + 2.8, b + 2.8, 4, "#fffaf0", INK, 1);
+  RING.forEach(([c, r], i) => { const k = START.indexOf(i); sq(c, r, k >= 0 ? COL[k] : i % 13 === 8 ? PALE[START.indexOf(i - 8)] : "#fff"); if (i % 13 === 8) star(x0 + (c + 0.5) * s, y0 + (r + 0.53) * s, s * 0.36, "#fff", INK, s * 0.07); if (k >= 0) star(x0 + (c + 0.5) * s, y0 + (r + 0.53) * s, s * 0.34, "rgba(255,255,255,.75)"); });
+  for (let q = 0; q < 4; q++) { for (let i = 0; i < 5; i++) sq(...lane(q, i), COL[q]); const [c, r] = BASE[q], X = x0 + c * s, Y = y0 + r * s; box(X + s * 0.12, Y + s * 0.12, s * 5.76, s * 5.76, s * 0.7, COL[q], INK, s * 0.12); box(X + s * 0.9, Y + s * 0.9, s * 4.2, s * 4.2, s * 0.9, on.includes(q) ? "#fffaf0" : PALE[q], INK, s * 0.1); if (on.includes(q)) for (const [a, d] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { circ(X + a * s, Y + d * s + s * 0.25, s * 0.66, PALE[q]); } }
+  const C = [x0 + 7.5 * s, y0 + 7.5 * s], P = [[6, 9], [6, 6], [9, 6], [9, 9]].map(([a, d]) => [x0 + a * s, y0 + d * s]); [[P[3], P[0]], [P[0], P[1]], [P[1], P[2]], [P[2], P[3]]].forEach((e, q) => poly([C, ...e], COL[q], INK, s * 0.1));
+}
+function spotOf(s) { const g = geo(), right = s > 1, low = s === 0 || s === 3; if (g.w) { const w = Math.min(66, (VW - g.b) / 2 - 8), x = (g.b / 2 + 4 + w / 2) * (right ? 1 : -1); return { x, y: low ? g.y + g.b - 24 : g.y + 24, w, h: 44, r: 8.4, d: 22 }; } const w = (VW - 7) / 2; return { x: (w / 2 + 1.5) * (right ? 1 : -1), y: low ? g.y + g.b + 18 : g.y - 18, w, h: 27.5, r: 5.2, d: 18 }; }
+function drawSeat(s, t) {
+  const p = spotOf(s), g = geo(), on = turn === s && state === "play", right = s > 1, L0 = p.x - p.w / 2, T0 = p.y - p.h / 2; box(L0, T0 + 1.5, p.w, p.h, 5, INK); box(L0, T0, p.w, p.h, 5, on ? "#fffaf0" : PALE[s], on ? COL[s] : INK, on ? 2 : 1); if (on) { rr(L0 - 1.2, T0 - 1.2, p.w + 2.4, p.h + 2.4, 6); ctx.lineWidth = 0.8; ctx.strokeStyle = INK; ctx.stroke(); } const n = toks[s].filter((q) => q.p === HOME).length, side = right ? -1 : 1, fx = p.x - side * (p.w / 2 - p.r - 4), dx = p.x + side * (p.w / 2 - p.d / 2 - 3), fs = g.w ? fx + side : p.x - side * (p.w / 2 - 12.5);
+  face(s, g.w ? fx : fs, T0 + (g.w ? 14 : 8.2), p.r); txt(L.names[s], fs, T0 + (g.w ? 29 : 17.6), g.w ? 7 : 5.6, INK, "center", g.w ? 26 : 20); txt(`🏠 ${n}/${toks[s].length}`, fs, T0 + (g.w ? 37.5 : 23.6), g.w ? 6 : 5, INK, "center", 26);
+  const me = on && !s && phase === "roll", pu = me ? 1 + Math.sin(t * 7) * 0.07 : 1; if (!on) { ctx.globalAlpha = 0.25; box(dx - p.d / 2, p.y - p.d / 2, p.d, p.d, p.d * 0.22, INK); ctx.globalAlpha = 1; return; } const sp = phase === "spin"; if (me) { arc(dx, p.y, p.d * 0.66 * pu, 0, 6.3, "rgba(255,195,43,.6)", 2.4); } die(dx, p.y - (sp ? Math.abs(Math.sin(pt * 10)) * 5 : 0), p.d * pu * (me ? 0.92 : 1), sp ? spin || 3 : dice, sp ? pt * 14 : me ? Math.sin(t * 5) * 0.1 : 0);
+}
+function drawTokens(t) {
+  const g = geo(), list = []; toks.forEach((a, s) => a.forEach((q, i) => { const [x, y, k] = shown(s, i); list.push([y, s, i, x, k, q]); })); list.sort((a, b) => (a[5].z > 0) - (b[5].z > 0) || a[0] - b[0]); const mine = state === "play" && !turn && phase === "pick" && opts.length > 1;
+  if (mine) for (const i of opts) { const p = toks[0][i].p, [x, y] = px(...place(0, p < 0 ? 0 : p + dice, i)); circ(x, y, g.s * (0.22 + Math.sin(t * 6) * 0.04), INK); circ(x, y, g.s * (0.15 + Math.sin(t * 6) * 0.04), "#ffe14d"); }
+  for (const [y, s, i, x, k, q] of list) { const [a, b] = px(x, y), can = mine && s === 0 && opts.includes(i), j = can ? Math.abs(Math.sin(t * 5 + i)) * 0.16 : 0; if (q.z) oval(a, b + g.s * 0.3, g.s * 0.34, g.s * 0.14, "rgba(29,26,74,.35)"); pawn(a, b - (q.z + j) * g.s - g.s * 0.06, g.s * 0.56 * k, COL[s], can && (!useKeys || i === sel)); }
+}
+function drawPlay(t) { const g = geo(); drawBoard(g.x, g.y, g.b, seats); for (const s of seats) drawSeat(s, t); drawTokens(t); button("home", -VW / 2 + 9, 8.6, 12, 10.5, "✕", "#fff"); txt(msg, g.w ? 0 : 6, 8.6, g.w ? 8 : 7, turn && state === "play" ? "#fff" : "#ffe14d", "center", g.w ? g.b : VW - 24, INK); }
+function chip(id, x, y, w, h, s, on) { if (on) box(x - w / 2 - 1.2, y - h / 2 - 1.2, w + 2.4, h + 3.8, h * 0.45, "#fff"); button(id, x, y, w, h, s, on ? "#ffd23f" : "#c9dfe4"); }
+function drawTitle(t) {
+  const w = wide(), hi = L === TXT.hi, hs = L.how.split("|"), cont = !!D.g, bx = w ? 62 : 0; let b, x0, y0; if (w) { b = VH - 34; x0 = -b - 2; y0 = 17; } else { b = Math.min(82, VH - 118); x0 = -b / 2; y0 = hi ? 39 : 35; } const q = w ? VH * 0.17 : 18 + (hi ? 3 : 0); drawBoard(x0, y0, b, [0, 1, 2, 3]);
+  const s = b / 15; [[0, [6.5, 11.5]], [0, [2, 11]], [1, [4, 2]], [1, [3.5, 6.5]], [2, [11, 4]], [2, [8.5, 3.5]], [3, [13, 13]], [3, [11.5, 8.5]]].forEach(([c, [a, d]], i) => pawn(x0 + a * s, y0 + (d - Math.abs(Math.sin(t * 2.4 + i * 0.8)) * 0.25) * s, s * 0.62, COL[c])); die(x0 + 7.5 * s, y0 + 7.4 * s, s * 2.5, 6, Math.sin(t * 1.6) * 0.16);
+  txt(L.title, bx, q, w ? 30 : hi ? 22 : 27, "#ffe14d", "center", VW - 8, INK); const y1 = w ? VH * 0.4 : y0 + b + 11, u = VH > 190 ? 1 : 0.86; [2, 3, 4].forEach((n, i) => chip("n" + n, bx + (i - 1) * 31, y1, 28, 11 * u, `${n} ${L.players}`, D.n === n)); chip("q1", bx - 23.4, y1 + 16 * u, 43, 11 * u, L.quick, D.q); chip("q0", bx + 23.4, y1 + 16 * u, 43, 11 * u, L.full, !D.q);
+  const p = 1 + Math.sin(t * 4) * 0.03, y2 = y1 + (w ? 38 : 35 * u); if (cont) { button("go", bx - 18, y2, 54 * p, 16 * p * u, L.cont); button("fresh", bx + 29.5, y2, 33, 12 * u, L.fresh, "#fff"); } else button("go", bx, y2, 56 * p, 17 * p * u, L.go); hs.forEach((h, i) => txt(h, bx, y2 + (w ? 18 : 15 * u) + i * 7.2, w ? 6.4 : 5.6, "#fff", "center", w ? VW / 2 - 8 : VW - 5, INK));
+}
+function draw(t) { drawBack(); if (state === "title") { drawTitle(t); return; } drawPlay(t); drawParts(); drawPops(); if (state === "done") { L.done = winner ? L.lost : L.won; finishPanel(D.wins, L.lab, [["🏅", L.place[rank]], ["🎲", `${L.rolls}: ${rolls}`]]); } }
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

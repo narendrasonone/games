@@ -40,14 +40,14 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 22 | rickshaw-unblock | Rickshaw Escape | रिक्शा निकालो | Slide cars and buses in a jam so the auto-rickshaw can exit. 60 levels. Score = level. | DONE |
 | 23 | mithai-match | Mithai Match | मिठाई मैच | Swap neighbouring sweets (jalebi, barfi, laddoo) to match 3; special sweets for 4–5. Score = points. | DONE |
 | 24 | tangram | Tangram | टैंग्राम | Drag and rotate 7 shapes to fill a silhouette (animals, boats, people). Score = puzzles done. | DONE |
-| 25 | tile-match-zoo | Tile Match Zoo | टाइल मैच ज़ू | Tap animal tiles from a stacked pile into a 7-slot tray; 3 same vanish. Score = level. | TODO |
-| 26 | spot-difference | Spot the Difference | अंतर ढूँढो | Two canvas-drawn scenes; tap 5 differences before time runs out. Score = scenes cleared. | TODO |
+| 25 | tile-match-zoo | Tile Match Zoo | टाइल मैच ज़ू | Tap animal tiles from a stacked pile into a 7-slot tray; 3 same vanish. Score = level. | DONE |
+| 26 | spot-difference | Spot the Difference | अंतर ढूँढो | Two canvas-drawn scenes; tap 5 differences before time runs out. Score = scenes cleared. | DONE |
 
 ## Board & Classic (12)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
-| 27 | ludo | Ludo | लूडो | 2–4 players vs friendly computer opponents, animated dice. Score = wins. | TODO |
+| 27 | ludo | Ludo | लूडो | 2–4 players vs friendly computer opponents, animated dice. Score = wins. | DONE |
 | 28 | carrom | Carrom | कैरम | Flick the striker to pocket coins with simple physics; vs computer. Score = points. | TODO |
 | 29 | chess | Chess | शतरंज | Full chess vs computer (3 levels), legal-move highlights, undo. Score = wins. | TODO |
 | 30 | saanp-seedhi | Snakes and Ladders | साँप-सीढ़ी | Classic board with cute snakes; 1–4 players. Score = wins. | TODO |
