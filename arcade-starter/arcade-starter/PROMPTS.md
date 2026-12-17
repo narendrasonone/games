@@ -17,7 +17,7 @@ games.json: add entries for the two existing games:
 - pushp-varsha, "Pushp Varsha" / "पुष्प वर्षा", category "Devotional", tags family, colour #ff9f1c, emoji 🌼
 
 index.html:
-- Name of the portal: "Beyond Me Arcade" (I may change it later – keep it in one variable).
+- Name of the portal: "AnAlaska Play" (I may change it later – keep it in one variable).
 - Bright, friendly, kid-safe design. Big header with the portal name and a short tagline
   in English and Hindi ("Free games for the whole family" / "पूरे परिवार के लिए मुफ़्त गेम").
 - Category filter chips: All, Kids, Racing, Puzzle, Idle, Festival, Devotional.
