@@ -61,7 +61,8 @@ for (const p of PAGES) {
 }
 
 // ---- 3: sitemap.xml ----
-const urls = ["", ...PAGES.filter((p) => fs.existsSync(path.join(ROOT, p))), ...games.map((g) => `games/${encodeURIComponent(g.slug)}/`)];
+const urls = ["", ...PAGES.filter((p) => fs.existsSync(path.join(ROOT, p))).map((p) => p.replace(/\.html$/, "")),   // Cloudflare serves /about.html at /about
+  ...games.map((g) => `games/${encodeURIComponent(g.slug)}/`)];
 fs.writeFileSync(path.join(ROOT, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join("\n") + `\n</urlset>\n`);
