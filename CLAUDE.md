@@ -66,10 +66,11 @@ Use Playwright with headless Chromium:
 Add an entry to `/games.json`:
 ```json
 { "slug": "chai-tapri-tycoon", "title": "Chai Tapri Tycoon", "title_hi": "चाय टपरी टाइकून",
+  "desc": "Serve chai and snacks, earn coins and grow your stall into a café.", "desc_hi": "चाय और नाश्ता परोसो, सिक्के कमाओ और टपरी को कैफ़े बनाओ।",
   "category": "Idle", "tags": ["kids","india"], "color": "#ff8a00", "emoji": "☕" }
 ```
 
-Then run `node tools/build-portal.js`. It writes the game cards into index.html as plain links
+Then, if `tools/build-portal.js` exists (the launch prompt in PROMPTS.md creates it), run
+`node tools/build-portal.js`. It writes the game cards into index.html as plain links
 (for search engines), updates sitemap.xml and the game count, and adds a meta description
-(from games.json `desc`) to any game page that has none. The new game also needs a `desc`
-in games.json.
+(from games.json `desc`) to any game page that has none.

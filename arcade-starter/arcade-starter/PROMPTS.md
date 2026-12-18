@@ -77,7 +77,8 @@ How it plays: <2–4 sentences: goal, controls, what you collect/avoid, how a ro
 Fun extras: <power-ups, funny reactions, sounds>
 Score sent to YouTube: <what number>
 
-Add it to games.json (category "<Category>", tags <tags>, colour <#hex>, emoji <emoji>).
+Add it to games.json (category "<Category>", tags <tags>, colour <#hex>, emoji <emoji>, desc "<one short English sentence>", desc_hi "<the same in Hindi>").
+If tools/build-portal.js exists, run node tools/build-portal.js.
 Test it exactly as described in CLAUDE.md and show me the screenshots.
 ```
 
@@ -88,3 +89,51 @@ Test it exactly as described in CLAUDE.md and show me the screenshots.
 - **Jungle Jump** – A cute monkey runs along branches; tap to jump, hold to jump higher. Collect bananas, avoid gaps and sleepy snakes (they just hiss, no harm except losing a life). Score = distance.
 - **Draw the Bridge** – A toy car waits at the edge of a gap. Draw a line with your finger; then the car drives over it with simple physics. Use as little ink as possible for 3 stars. 30 hand-made levels. Score = total stars.
 - **Kite Fight (Patang)** – Drag to steer your kite in the sky; touch another kite's string with yours to cut it. Avoid birds and trees. Festival sky with many colourful kites. Score = kites cut.
+
+---
+
+## Prompt – Get the portal ready for launch (after the games are done)
+
+```
+The games are done. Now prepare the portal (index.html) for public launch, following CLAUDE.md.
+Main address: https://play.analaska.com/ (use it for all absolute links).
+Game files: the ONLY change allowed is one added <meta name="description"> line in each game's <head>.
+
+1. Search & sharing
+   - Add <meta name="description">, a canonical link, Open Graph and Twitter tags, a 1200x630
+     og-image.png made from a collage of game thumbnails, a favicon set and apple-touch-icon.
+   - Render the game grid as real <a href="games/<slug>/"> links in the HTML (the JS features
+     keep working on top), so search engines can find every game without JavaScript.
+   - Write tools/build-portal.js that reads games.json and: writes those card links into
+     index.html between <!--cards:start--> and <!--cards:end-->, keeps the game count in the
+     share tags up to date, writes sitemap.xml (home, the 4 pages below, every games/<slug>/),
+     and adds a meta description from games.json "desc" to any game page that has none.
+   - robots.txt: allow everything and point to the sitemap.
+   - Check how the host serves pages (for example /about.html → /about) and use the final
+     addresses in the sitemap and canonical links.
+
+2. Trust pages: about.html, privacy.html, terms.html, contact.html, English only, in the
+   portal's style (dark/light), linked in the footer (footer labels also in Hindi).
+   - Privacy policy must cover: no accounts, scores saved only on the device, Google Analytics
+     (cookies, what it collects, opt-out), Cloudflare Web Analytics, future ads, and a section
+     for children/parents.
+   - Leave clear [FILL IN] markers for my name, email, address and dates.
+
+3. Analytics: add this Google Analytics tag (ID <GA-ID>) to index.html and the 4 pages only –
+   NEVER to the game files – with advertising features switched off:
+   gtag('config', '<GA-ID>', { allow_google_signals: false, allow_ad_personalization_signals: false });
+
+4. Design fixes
+   - The hero banner and the 4 tiles below must never show the same game.
+   - A dark gradient behind card titles so they read well on busy thumbnails; no icon may
+     overlap the title.
+   - Show category names next to the emoji in the desktop sidebar.
+
+5. Installable app: manifest.json + icons (192, 512, maskable 512) so phones can
+   "Add to Home Screen" (name: AnAlaska Play).
+
+Test with Playwright at 390x844 and 1280x720: all game links present with JavaScript off,
+every sitemap address opens, no page errors, no outside requests except Google Analytics,
+banner and tiles never repeat a game, tap targets at least 44px. Show me screenshots and
+list every [FILL IN] I need to complete.
+```
