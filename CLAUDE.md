@@ -68,3 +68,8 @@ Add an entry to `/games.json`:
 { "slug": "chai-tapri-tycoon", "title": "Chai Tapri Tycoon", "title_hi": "चाय टपरी टाइकून",
   "category": "Idle", "tags": ["kids","india"], "color": "#ff8a00", "emoji": "☕" }
 ```
+
+Then run `node tools/build-portal.js`. It writes the game cards into index.html as plain links
+(for search engines), updates sitemap.xml and the game count, and adds a meta description
+(from games.json `desc`) to any game page that has none. The new game also needs a `desc`
+in games.json.

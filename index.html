@@ -4,7 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1a">
-<title>AnAlaska Play</title>
+<title>AnAlaska Play – free games for kids and families</title>
+<!--seo:start-->
+<meta name="description" content="98 free games for kids and families in English and Hindi: racing, cricket, puzzles, board games, Indian festivals and more. No download, no sign-up – play in your browser.">
+<link rel="canonical" href="https://play.analaska.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AnAlaska Play">
+<meta property="og:title" content="AnAlaska Play – 98 free games for the whole family">
+<meta property="og:description" content="98 free games for kids and families in English and Hindi: racing, cricket, puzzles, board games, Indian festivals and more. No download, no sign-up – play in your browser.">
+<meta property="og:url" content="https://play.analaska.com/">
+<meta property="og:image" content="https://play.analaska.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AnAlaska Play: a collage of colourful game pictures">
+<meta property="og:locale" content="en_IN">
+<meta property="og:locale:alternate" content="hi_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AnAlaska Play – 98 free games for the whole family">
+<meta name="twitter:description" content="98 free games for kids and families in English and Hindi: racing, cricket, puzzles, board games, Indian festivals and more. No download, no sign-up – play in your browser.">
+<meta name="twitter:image" content="https://play.analaska.com/og-image.png">
+<!--seo:end-->
+<!-- Google Analytics (portal pages only; never in the game files). Advertising features are switched off for this family site. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-RPP7V1MKS3"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-RPP7V1MKS3', { allow_google_signals: false, allow_ad_personalization_signals: false });
+</script>
 <script>try { const t = JSON.parse(localStorage.getItem("arcade.theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
   :root{color-scheme:dark;--bg:#0b0f1a;--fg:#f3f6fc;--sub:#a9b3c9;--card:#161d2e;--tint:#1e2740;--line:#2b3654;--accent:#38c6ff;--on:#04121f;--glow:0 0 0 1px rgba(56,198,255,.35),0 0 18px rgba(56,198,255,.28);--shade:0 1px 0 rgba(255,255,255,.06) inset,0 2px 10px rgba(0,0,0,.55)}
@@ -19,7 +50,7 @@
   button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
   :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
   svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  #page{max-width:1480px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:auto 1fr auto}
+  #page{max-width:1480px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:196px minmax(0,1fr);grid-template-rows:auto 1fr auto}
 
   header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 36px 14px 24px}
   .logo .an{font-weight:500;opacity:.72}.logo b{color:var(--accent);font-weight:800}
@@ -34,18 +65,16 @@
   .lang button:focus-visible{outline-offset:-4px}
 
   /* categories: icons down the side, or a scrolling row on phones */
-  nav{padding:16px 0 24px 32px}
-  .side{position:sticky;top:16px;display:flex;flex-direction:column;gap:5px;width:44px}
-  .cat{position:relative;display:flex;align-items:center;justify-content:center;min-width:44px;height:44px;border-radius:12px;font-weight:600;white-space:nowrap}
+  nav{padding:16px 0 24px 24px}
+  .side{position:sticky;top:16px;display:flex;flex-direction:column;gap:5px}
+  .cat{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 12px;min-width:44px;height:44px;border-radius:12px;font-weight:600;white-space:nowrap;text-align:left}
   .cat i{font-style:normal;font-size:1.25rem;line-height:1}
   .cat.find{background:var(--tint);margin-bottom:12px}
   .cat:hover{background:var(--tint)}
   @media(min-width:760px){
     .cat[aria-pressed=true]{background:var(--tint);color:var(--accent)}
     .cat[aria-pressed=true]::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent);box-shadow:var(--glow)}
-    .cat span{position:absolute;left:52px;z-index:3;background:var(--fg);color:var(--bg);padding:5px 12px;border-radius:8px;opacity:0;visibility:hidden;pointer-events:none}
-    .cat.find span{display:none}
-    .cat:hover span,.cat:focus-visible span{opacity:1;visibility:visible}
+    .cat span{overflow:hidden;text-overflow:ellipsis}
   }
 
   main{padding:14px 36px 40px 32px;min-width:0}
@@ -59,7 +88,7 @@
   .pic{display:grid;place-items:center;overflow:hidden;line-height:1;background:var(--tint)}
   .pic img{width:100%;height:100%;object-fit:cover;display:block}
   .tile>.pic img{position:absolute;inset:0}
-  .tile{position:relative;display:block;width:100%;border-radius:32px;overflow:hidden;text-align:left;color:#fff;isolation:isolate}
+  .tile{position:relative;display:block;width:100%;border-radius:32px;overflow:hidden;text-align:left;color:#fff;text-decoration:none;isolation:isolate}
   .tile>.pic{position:absolute;inset:0;z-index:-2;font-size:6rem;transition:transform .25s}
   .tile::after{content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 50%,rgba(0,0,0,.6) 76%,rgba(0,0,0,.84))}
   @media(hover:hover){.tile:hover>.pic{transform:scale(1.05)}}
@@ -101,10 +130,15 @@
   .side-arrow.l{left:-14px}.side-arrow.r{right:-14px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:16px}
   .card{aspect-ratio:208/254}
+  .card::after{background:linear-gradient(transparent 36%,rgba(0,0,0,.5) 56%,rgba(0,0,0,.86) 74%,rgba(0,0,0,.94))}   /* titles stay readable on busy pictures */
+  .card .info b,.card .info small{text-shadow:0 1px 3px rgba(0,0,0,.8)}
   .note{font-size:1.15rem;margin:8px 0 0}
 
   footer{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between;align-items:center;margin:0 36px 0 32px;padding:12px 0 calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);color:var(--sub)}
   footer a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
+  footer a:hover{color:var(--fg)}
+  footer .links{display:flex;flex-wrap:wrap;gap:0 22px}
+  footer .links a{min-width:44px;justify-content:center}
 
   @media(max-width:1040px){.top{grid-template-columns:1fr}.picks{height:300px}}
   @media(max-width:759px){
@@ -141,7 +175,7 @@
 <body>
 <div id="page">
   <header>
-    <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38c6ff"/><stop offset="1" stop-color="#3a5bff"/></linearGradient><clipPath id="lc"><rect width="36" height="36" rx="11"/></clipPath></defs><g clip-path="url(#lc)"><rect width="36" height="36" fill="url(#lg)"/><path d="M-2 36 8 24l5 5 12-11 13 18z" fill="#0a1a3f" opacity=".72"/><path d="M22.2 20.6 25 18l2.9 2.7-1.5-.4-1.4 1-1.4-.9z" fill="#fff"/></g><path d="M9.5 7.6v11a1.2 1.2 0 0 0 1.8 1l8.7-5.5a1.2 1.2 0 0 0 0-2l-8.7-5.5a1.2 1.2 0 0 0-1.8 1z" fill="#fff"/></svg><h1 id="name"></h1></div>
+    <div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38c6ff"/><stop offset="1" stop-color="#3a5bff"/></linearGradient><clipPath id="lc"><rect width="36" height="36" rx="11"/></clipPath></defs><g clip-path="url(#lc)"><rect width="36" height="36" fill="url(#lg)"/><path d="M-2 36 8 24l5 5 12-11 13 18z" fill="#0a1a3f" opacity=".72"/><path d="M22.2 20.6 25 18l2.9 2.7-1.5-.4-1.4 1-1.4-.9z" fill="#fff"/></g><path d="M9.5 7.6v11a1.2 1.2 0 0 0 1.8 1l8.7-5.5a1.2 1.2 0 0 0 0-2l-8.7-5.5a1.2 1.2 0 0 0-1.8 1z" fill="#fff"/></svg><h1 id="name"><span class="an">An</span>Alaska <b>Play</b></h1></div>
     <div class="tools">
       <button type="button" class="ic" id="theme"></button>
       <div class="lang" role="group" aria-label="Language / भाषा">
@@ -159,11 +193,110 @@
       </div>
       <section id="recent" hidden><h2 id="recentH"></h2><div class="strip"><div class="row" id="recentRow"></div></div></section>
     </div>
-    <h2 id="listH"></h2>
-    <div class="grid" id="grid"></div>
+    <h2 id="listH">All games</h2>
+    <div class="grid" id="grid"><!--cards:start-->
+<a class="tile card" href="games/zoom-zoom-racers/" data-slug="zoom-zoom-racers" aria-label="Play: Zoom Zoom Racers, Racing"><span class="pic"><img src="games/zoom-zoom-racers/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Zoom Zoom Racers</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/pushp-varsha/" data-slug="pushp-varsha" aria-label="Play: Pushp Varsha, Devotional"><span class="pic"><img src="games/pushp-varsha/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Pushp Varsha</b><small>Devotional</small></span></span></a>
+<a class="tile card" href="games/chai-tapri-tycoon/" data-slug="chai-tapri-tycoon" aria-label="Play: Chai Tapri Tycoon, Idle"><span class="pic"><img src="games/chai-tapri-tycoon/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Chai Tapri Tycoon</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/cricket-super-over/" data-slug="cricket-super-over" aria-label="Play: Cricket Super Over, Sports"><span class="pic"><img src="games/cricket-super-over/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Cricket Super Over</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/laddoo-stack/" data-slug="laddoo-stack" aria-label="Play: Laddoo Stack, Kids"><span class="pic"><img src="games/laddoo-stack/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Laddoo Stack</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/jungle-jump/" data-slug="jungle-jump" aria-label="Play: Jungle Jump, Kids"><span class="pic"><img src="games/jungle-jump/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Jungle Jump</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/draw-the-bridge/" data-slug="draw-the-bridge" aria-label="Play: Draw the Bridge, Puzzle"><span class="pic"><img src="games/draw-the-bridge/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Draw the Bridge</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/kite-fight/" data-slug="kite-fight" aria-label="Play: Kite Fight, Festival"><span class="pic"><img src="games/kite-fight/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Kite Fight</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/snake-safari/" data-slug="snake-safari" aria-label="Play: Snake Safari, Arcade"><span class="pic"><img src="games/snake-safari/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Snake Safari</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/brick-breaker/" data-slug="brick-breaker" aria-label="Play: Brick Breaker, Arcade"><span class="pic"><img src="games/brick-breaker/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Brick Breaker</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/star-defender/" data-slug="star-defender" aria-label="Play: Star Defender, Arcade"><span class="pic"><img src="games/star-defender/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Star Defender</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/balloon-pop/" data-slug="balloon-pop" aria-label="Play: Balloon Pop, Arcade"><span class="pic"><img src="games/balloon-pop/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Balloon Pop</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/fruit-chop/" data-slug="fruit-chop" aria-label="Play: Fruit Chop, Arcade"><span class="pic"><img src="games/fruit-chop/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Fruit Chop</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/ball-tower/" data-slug="ball-tower" aria-label="Play: Ball Tower, Arcade"><span class="pic"><img src="games/ball-tower/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Ball Tower</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/paper-plane/" data-slug="paper-plane" aria-label="Play: Paper Plane, Arcade"><span class="pic"><img src="games/paper-plane/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Paper Plane</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/stair-hop/" data-slug="stair-hop" aria-label="Play: Stair Hop, Arcade"><span class="pic"><img src="games/stair-hop/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Stair Hop</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/colour-gate/" data-slug="colour-gate" aria-label="Play: Colour Gate, Arcade"><span class="pic"><img src="games/colour-gate/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Colour Gate</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/chuha-pakdo/" data-slug="chuha-pakdo" aria-label="Play: Catch the Mice, Arcade"><span class="pic"><img src="games/chuha-pakdo/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Catch the Mice</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/bubble-shooter/" data-slug="bubble-shooter" aria-label="Play: Bubble Shooter, Arcade"><span class="pic"><img src="games/bubble-shooter/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Bubble Shooter</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/fruit-target/" data-slug="fruit-target" aria-label="Play: Fruit Target, Arcade"><span class="pic"><img src="games/fruit-target/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Fruit Target</b><small>Arcade</small></span></span></a>
+<a class="tile card" href="games/block-fit/" data-slug="block-fit" aria-label="Play: Block Fit, Puzzle"><span class="pic"><img src="games/block-fit/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Block Fit</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/laddoo-2048/" data-slug="laddoo-2048" aria-label="Play: 2048 Laddoo, Puzzle"><span class="pic"><img src="games/laddoo-2048/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">2048 Laddoo</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/sudoku-daily/" data-slug="sudoku-daily" aria-label="Play: Sudoku Daily, Puzzle"><span class="pic"><img src="games/sudoku-daily/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Sudoku Daily</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/water-sort/" data-slug="water-sort" aria-label="Play: Water Sort, Puzzle"><span class="pic"><img src="games/water-sort/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Water Sort</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/jigsaw-india/" data-slug="jigsaw-india" aria-label="Play: Jigsaw India, Puzzle"><span class="pic"><img src="games/jigsaw-india/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Jigsaw India</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/slide-15/" data-slug="slide-15" aria-label="Play: Slide 15, Puzzle"><span class="pic"><img src="games/slide-15/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Slide 15</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/shabd-khoj/" data-slug="shabd-khoj" aria-label="Play: Word Search, Puzzle"><span class="pic"><img src="games/shabd-khoj/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Word Search</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/pixel-picture/" data-slug="pixel-picture" aria-label="Play: Pixel Picture, Puzzle"><span class="pic"><img src="games/pixel-picture/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Pixel Picture</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/pipe-connect/" data-slug="pipe-connect" aria-label="Play: Pipe Connect, Puzzle"><span class="pic"><img src="games/pipe-connect/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Pipe Connect</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/rickshaw-unblock/" data-slug="rickshaw-unblock" aria-label="Play: Rickshaw Escape, Puzzle"><span class="pic"><img src="games/rickshaw-unblock/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Rickshaw Escape</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/mithai-match/" data-slug="mithai-match" aria-label="Play: Mithai Match, Puzzle"><span class="pic"><img src="games/mithai-match/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Mithai Match</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/tangram/" data-slug="tangram" aria-label="Play: Tangram, Puzzle"><span class="pic"><img src="games/tangram/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Tangram</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/tile-match-zoo/" data-slug="tile-match-zoo" aria-label="Play: Tile Match Zoo, Puzzle"><span class="pic"><img src="games/tile-match-zoo/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Tile Match Zoo</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/spot-difference/" data-slug="spot-difference" aria-label="Play: Spot the Difference, Puzzle"><span class="pic"><img src="games/spot-difference/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Spot the Difference</b><small>Puzzle</small></span></span></a>
+<a class="tile card" href="games/ludo/" data-slug="ludo" aria-label="Play: Ludo, Board"><span class="pic"><img src="games/ludo/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Ludo</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/carrom/" data-slug="carrom" aria-label="Play: Carrom, Board"><span class="pic"><img src="games/carrom/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Carrom</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/chess/" data-slug="chess" aria-label="Play: Chess, Board"><span class="pic"><img src="games/chess/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Chess</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/saanp-seedhi/" data-slug="saanp-seedhi" aria-label="Play: Snakes and Ladders, Board"><span class="pic"><img src="games/saanp-seedhi/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Snakes and Ladders</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/kata-kuti/" data-slug="kata-kuti" aria-label="Play: Tic-Tac-Toe, Board"><span class="pic"><img src="games/kata-kuti/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Tic-Tac-Toe</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/four-in-row/" data-slug="four-in-row" aria-label="Play: Four in a Row, Board"><span class="pic"><img src="games/four-in-row/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Four in a Row</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/dots-boxes/" data-slug="dots-boxes" aria-label="Play: Dots and Boxes, Board"><span class="pic"><img src="games/dots-boxes/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Dots and Boxes</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/reversi/" data-slug="reversi" aria-label="Play: Reversi, Board"><span class="pic"><img src="games/reversi/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Reversi</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/checkers/" data-slug="checkers" aria-label="Play: Checkers, Board"><span class="pic"><img src="games/checkers/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Checkers</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/pallanguzhi/" data-slug="pallanguzhi" aria-label="Play: Pallanguzhi, Board"><span class="pic"><img src="games/pallanguzhi/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Pallanguzhi</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/solitaire/" data-slug="solitaire" aria-label="Play: Solitaire, Board"><span class="pic"><img src="games/solitaire/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Solitaire</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/shabd-guess/" data-slug="shabd-guess" aria-label="Play: Guess the Word, Board"><span class="pic"><img src="games/shabd-guess/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Guess the Word</b><small>Board</small></span></span></a>
+<a class="tile card" href="games/penalty-kick/" data-slug="penalty-kick" aria-label="Play: Penalty Kick, Sports"><span class="pic"><img src="games/penalty-kick/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Penalty Kick</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/basketball-shots/" data-slug="basketball-shots" aria-label="Play: Basketball Shots, Sports"><span class="pic"><img src="games/basketball-shots/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Basketball Shots</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/archery-target/" data-slug="archery-target" aria-label="Play: Archery, Sports"><span class="pic"><img src="games/archery-target/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Archery</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/bowling-strike/" data-slug="bowling-strike" aria-label="Play: Bowling, Sports"><span class="pic"><img src="games/bowling-strike/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Bowling</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/table-tennis/" data-slug="table-tennis" aria-label="Play: Table Tennis, Sports"><span class="pic"><img src="games/table-tennis/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Table Tennis</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/badminton-rally/" data-slug="badminton-rally" aria-label="Play: Badminton, Sports"><span class="pic"><img src="games/badminton-rally/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Badminton</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/kabaddi-raid/" data-slug="kabaddi-raid" aria-label="Play: Kabaddi Raid, Sports"><span class="pic"><img src="games/kabaddi-raid/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Kabaddi Raid</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/hockey-shootout/" data-slug="hockey-shootout" aria-label="Play: Hockey Shootout, Sports"><span class="pic"><img src="games/hockey-shootout/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Hockey Shootout</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/gilli-danda/" data-slug="gilli-danda" aria-label="Play: Gilli Danda, Sports"><span class="pic"><img src="games/gilli-danda/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Gilli Danda</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/mini-golf/" data-slug="mini-golf" aria-label="Play: Mini Golf, Sports"><span class="pic"><img src="games/mini-golf/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Mini Golf</b><small>Sports</small></span></span></a>
+<a class="tile card" href="games/truck-hill-climb/" data-slug="truck-hill-climb" aria-label="Play: Truck Hill Climb, Racing"><span class="pic"><img src="games/truck-hill-climb/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Truck Hill Climb</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/tractor-race/" data-slug="tractor-race" aria-label="Play: Tractor Race, Racing"><span class="pic"><img src="games/tractor-race/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Tractor Race</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/bike-stunt/" data-slug="bike-stunt" aria-label="Play: Bike Stunt, Racing"><span class="pic"><img src="games/bike-stunt/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Bike Stunt</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/snake-boat-race/" data-slug="snake-boat-race" aria-label="Play: Snake Boat Race, Racing"><span class="pic"><img src="games/snake-boat-race/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Snake Boat Race</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/drift-kart/" data-slug="drift-kart" aria-label="Play: Drift Kart, Racing"><span class="pic"><img src="games/drift-kart/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Drift Kart</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/train-switch/" data-slug="train-switch" aria-label="Play: Train Track Switch, Racing"><span class="pic"><img src="games/train-switch/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Train Track Switch</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/traffic-crossing/" data-slug="traffic-crossing" aria-label="Play: Traffic Junction, Racing"><span class="pic"><img src="games/traffic-crossing/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Traffic Junction</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/shadow-guess/" data-slug="shadow-guess" aria-label="Play: Guess the Shadow, Kids"><span class="pic"><img src="games/shadow-guess/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Guess the Shadow</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/math-monster/" data-slug="math-monster" aria-label="Play: Math Monster, Kids"><span class="pic"><img src="games/math-monster/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Math Monster</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/memory-animals/" data-slug="memory-animals" aria-label="Play: Memory Match, Kids"><span class="pic"><img src="games/memory-animals/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Memory Match</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/count-mangoes/" data-slug="count-mangoes" aria-label="Play: Count the Mangoes, Kids"><span class="pic"><img src="games/count-mangoes/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Count the Mangoes</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/abc-balloons/" data-slug="abc-balloons" aria-label="Play: Letter Balloons, Kids"><span class="pic"><img src="games/abc-balloons/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Letter Balloons</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/varnamala-train/" data-slug="varnamala-train" aria-label="Play: Varnamala Train, Kids"><span class="pic"><img src="games/varnamala-train/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Varnamala Train</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/tables-race/" data-slug="tables-race" aria-label="Play: Times Tables Race, Kids"><span class="pic"><img src="games/tables-race/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Times Tables Race</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/read-clock/" data-slug="read-clock" aria-label="Play: Read the Clock, Kids"><span class="pic"><img src="games/read-clock/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Read the Clock</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/colouring-book/" data-slug="colouring-book" aria-label="Play: Colouring Book, Kids"><span class="pic"><img src="games/colouring-book/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Colouring Book</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/shape-sorter/" data-slug="shape-sorter" aria-label="Play: Shape Sorter, Kids"><span class="pic"><img src="games/shape-sorter/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Shape Sorter</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/kids-piano/" data-slug="kids-piano" aria-label="Play: Kids Piano, Kids"><span class="pic"><img src="games/kids-piano/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Kids Piano</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/puppy-care/" data-slug="puppy-care" aria-label="Play: Puppy Care, Kids"><span class="pic"><img src="games/puppy-care/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Puppy Care</b><small>Kids</small></span></span></a>
+<a class="tile card" href="games/mithai-shop/" data-slug="mithai-shop" aria-label="Play: Mithai Shop, Idle"><span class="pic"><img src="games/mithai-shop/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Mithai Shop</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/dhaba-tycoon/" data-slug="dhaba-tycoon" aria-label="Play: Dhaba Tycoon, Idle"><span class="pic"><img src="games/dhaba-tycoon/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Dhaba Tycoon</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/kirana-store/" data-slug="kirana-store" aria-label="Play: Kirana Store, Idle"><span class="pic"><img src="games/kirana-store/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Kirana Store</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/dairy-farm/" data-slug="dairy-farm" aria-label="Play: Dairy Farm, Idle"><span class="pic"><img src="games/dairy-farm/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Dairy Farm</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/barber-shop/" data-slug="barber-shop" aria-label="Play: Hair Salon, Idle"><span class="pic"><img src="games/barber-shop/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Hair Salon</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/mehndi-designer/" data-slug="mehndi-designer" aria-label="Play: Mehndi Designer, Idle"><span class="pic"><img src="games/mehndi-designer/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Mehndi Designer</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/dress-up-wedding/" data-slug="dress-up-wedding" aria-label="Play: Wedding Dress Up, Idle"><span class="pic"><img src="games/dress-up-wedding/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Wedding Dress Up</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/cake-maker/" data-slug="cake-maker" aria-label="Play: Cake Maker, Idle"><span class="pic"><img src="games/cake-maker/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Cake Maker</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/farm-valley/" data-slug="farm-valley" aria-label="Play: Farm Valley, Idle"><span class="pic"><img src="games/farm-valley/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Farm Valley</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/auto-fleet/" data-slug="auto-fleet" aria-label="Play: Auto Rickshaw Fleet, Idle"><span class="pic"><img src="games/auto-fleet/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Auto Rickshaw Fleet</b><small>Idle</small></span></span></a>
+<a class="tile card" href="games/parking-master/" data-slug="parking-master" aria-label="Play: Parking Master, Racing"><span class="pic"><img src="games/parking-master/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Parking Master</b><small>Racing</small></span></span></a>
+<a class="tile card" href="games/diya-connect/" data-slug="diya-connect" aria-label="Play: Diya Connect, Festival"><span class="pic"><img src="games/diya-connect/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Diya Connect</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/modak-catch/" data-slug="modak-catch" aria-label="Play: Modak Catch, Festival"><span class="pic"><img src="games/modak-catch/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Modak Catch</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/holi-splash/" data-slug="holi-splash" aria-label="Play: Holi Splash, Festival"><span class="pic"><img src="games/holi-splash/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Holi Splash</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/dahi-handi/" data-slug="dahi-handi" aria-label="Play: Dahi Handi, Festival"><span class="pic"><img src="games/dahi-handi/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Dahi Handi</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/rakhi-maker/" data-slug="rakhi-maker" aria-label="Play: Rakhi Maker, Festival"><span class="pic"><img src="games/rakhi-maker/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Rakhi Maker</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/rangoli-maker/" data-slug="rangoli-maker" aria-label="Play: Rangoli Maker, Festival"><span class="pic"><img src="games/rangoli-maker/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Rangoli Maker</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/christmas-gifts/" data-slug="christmas-gifts" aria-label="Play: Christmas Gift Drop, Festival"><span class="pic"><img src="games/christmas-gifts/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Christmas Gift Drop</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/eid-lanterns/" data-slug="eid-lanterns" aria-label="Play: Eid Lanterns, Festival"><span class="pic"><img src="games/eid-lanterns/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Eid Lanterns</b><small>Festival</small></span></span></a>
+<a class="tile card" href="games/mala-jaap/" data-slug="mala-jaap" aria-label="Play: Mala Jaap 108, Devotional"><span class="pic"><img src="games/mala-jaap/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Mala Jaap 108</b><small>Devotional</small></span></span></a>
+<a class="tile card" href="games/temple-bell-rhythm/" data-slug="temple-bell-rhythm" aria-label="Play: Temple Bell Rhythm, Devotional"><span class="pic"><img src="games/temple-bell-rhythm/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Temple Bell Rhythm</b><small>Devotional</small></span></span></a>
+<a class="tile card" href="games/aarti-thali/" data-slug="aarti-thali" aria-label="Play: Aarti Thali, Devotional"><span class="pic"><img src="games/aarti-thali/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Aarti Thali</b><small>Devotional</small></span></span></a>
+<a class="tile card" href="games/gau-seva/" data-slug="gau-seva" aria-label="Play: Gau Seva, Devotional"><span class="pic"><img src="games/gau-seva/thumb.png" alt="" loading="lazy" width="512" height="512"></span><span class="info"><span><b class="t">Gau Seva</b><small>Devotional</small></span></span></a>
+<!--cards:end--></div>
     <p class="note" id="note" role="status" hidden></p>
   </main>
-  <footer><span id="made"></span><a id="yt" href="https://www.youtube.com/@Beyond-me-connect" target="_blank" rel="noopener"></a></footer>
+  <footer><span id="made"></span><span class="links"><a href="about.html" id="lAbout">About</a><a href="privacy.html" id="lPrivacy">Privacy</a><a href="terms.html" id="lTerms">Terms</a><a href="contact.html" id="lContact">Contact</a><a id="yt" href="https://www.youtube.com/@Beyond-me-connect" target="_blank" rel="noopener"></a></span></footer>
 </div>
 <div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="playTitle" hidden>
   <div class="bar"><strong id="playTitle"></strong><button type="button" class="close" id="close"></button></div>
@@ -183,11 +316,13 @@ const TXT = {
         search: "Search games", endSearch: "Close search", found: "Search results", none: "No game found. Try another word!", feat: "Featured games",
         hold: "Pause the banner", resume: "Start the banner", left: "Scroll left", right: "Scroll right", dark: "Switch to dark colours", light: "Switch to light colours",
         soon: "New games are coming here soon!", made: "Made in India 🇮🇳", yt: "Watch us on YouTube", filter: "Game categories",
+        tab: "free games for kids and families", about: "About", privacy: "Privacy", terms: "Terms", contact: "Contact",
         fail: "The games could not be loaded. Please open this page through a web server (http://…), not by double-clicking the file." },
   hi: { recent: "हाल ही में खेले", all: "सभी गेम", play: "खेलो", now: "अभी खेलो", close: "✕ बंद करो", wait: "लोड हो रहा है…",
         search: "गेम खोजो", endSearch: "खोज बंद करो", found: "खोज के नतीजे", none: "कोई गेम नहीं मिला। दूसरा शब्द लिखो!", feat: "खास गेम",
         hold: "बैनर रोको", resume: "बैनर चलाओ", left: "बाएँ खिसकाओ", right: "दाएँ खिसकाओ", dark: "गहरे रंग चुनो", light: "हल्के रंग चुनो",
         soon: "यहाँ नए गेम जल्द आ रहे हैं!", made: "भारत में बना 🇮🇳", yt: "हमें YouTube पर देखें", filter: "गेम की श्रेणियाँ",
+        tab: "बच्चों और परिवार के लिए मुफ़्त गेम", about: "हमारे बारे में", privacy: "गोपनीयता", terms: "नियम", contact: "संपर्क",
         fail: "गेम लोड नहीं हो सके। कृपया यह पेज वेब सर्वर (http://…) से खोलें, फ़ाइल पर डबल-क्लिक करके नहीं।" }
 };
 // Categories: id, English, Hindi, icon. Each one matches a game's category or any of its tags.
@@ -226,10 +361,14 @@ function picture(g) {
   const i = el("img"); i.alt = ""; i.draggable = false; i.onerror = () => { noThumb[g.slug] = true; emoji(); };
   i.src = `games/${encodeURIComponent(g.slug)}/thumb.png`; s.append(i); return s;
 }
-function info(g) { const s = el("span", "info"), x = el("span"); x.append(el("b", "t", titleOf(g)), el("small", "", catOf(g))); s.append(picture(g), x); return s; }
+function info(g, small) { const s = el("span", "info"), x = el("span"); x.append(el("b", "t", titleOf(g)), el("small", "", catOf(g))); if (small !== false) s.append(picture(g)); s.append(x); return s; }
+// Tiles are real links to the game page: a plain click opens the game in the player, Ctrl-click or a new tab opens the page itself.
 function tile(g, cls) {
-  const b = btn("tile " + cls, null, () => openGame(g, b)); b.dataset.slug = g.slug; b.setAttribute("aria-label", `${T().play}: ${titleOf(g)}, ${catOf(g)}`);
-  b.append(picture(g), info(g)); return b;
+  const a = el("a", "tile " + cls); a.href = `games/${encodeURIComponent(g.slug)}/`; a.dataset.slug = g.slug;
+  a.setAttribute("aria-label", `${T().play}: ${titleOf(g)}, ${catOf(g)}`);
+  a.onclick = (e) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); openGame(g, a); };
+  const pic = picture(g), img = pic.querySelector("img"); if (img && cls === "card") img.loading = "lazy";
+  a.append(pic, info(g, cls !== "card")); return a;   // cards show no small picture next to the title
 }
 
 // ---------- banner ----------
@@ -252,7 +391,8 @@ function renderTop() {
   if (slides.length > 1) dots.append(hold, ...slides.map((g, i) => { const d = btn("", null, () => { slide = i; showSlide(); restart(); }, titleOf(g)); d.dataset.i = i; return d; }));
   $("banner").setAttribute("aria-label", T().feat);
   $("banner").replaceChildren(el("span", "pic"), el("span", "info"), dots); showSlide();
-  const picks = slides.slice(1, 5); $("picks").dataset.n = picks.length; $("picks").hidden = !picks.length;
+  const picks = games.filter((g) => !slides.includes(g)).slice(0, 4);   // never a game that is also in the banner
+  $("picks").dataset.n = picks.length; $("picks").hidden = !picks.length;
   $("picks").replaceChildren(...picks.map((g) => tile(g, "pick")));
 }
 let timer = 0, over = false;
@@ -284,7 +424,7 @@ function renderList() {
   const list = games.filter((g) => inFilter(g) && inSearch(g)), t = T();
   $("home").hidden = filter !== "all" || !!query || failed;
   $("listH").textContent = query ? t.found : CATS.find((c) => c[0] === filter)[li()];
-  $("grid").replaceChildren(...list.map((g) => tile(g, "card")));
+  if (games.length || failed) $("grid").replaceChildren(...list.map((g) => tile(g, "card")));   // until games.json arrives, keep the cards written in the HTML
   $("note").hidden = !failed && (list.length > 0 || !games.length);
   $("note").textContent = failed ? t.fail : query ? t.none : t.soon;
   document.querySelectorAll("[data-cat]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.cat === filter));
@@ -309,9 +449,10 @@ $("theme").onclick = () => { const t = isDark() ? "light" : "dark"; document.doc
 
 function render() {
   const t = T();
-  document.documentElement.lang = lang; document.title = PORTAL_NAME; $("name").innerHTML = '<span class="an">An</span>Alaska <b>Play</b>';
+  document.documentElement.lang = lang; document.title = `${PORTAL_NAME} – ${t.tab}`; $("name").innerHTML = '<span class="an">An</span>Alaska <b>Play</b>';
   $("search").placeholder = t.search; $("search").setAttribute("aria-label", t.search); $("searchX").setAttribute("aria-label", t.endSearch);
   $("recentH").textContent = t.recent; $("made").textContent = t.made; $("yt").textContent = t.yt; $("close").textContent = t.close;
+  ["about", "privacy", "terms", "contact"].forEach((k) => { $("l" + k[0].toUpperCase() + k.slice(1)).textContent = t[k]; });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   $("nav").setAttribute("aria-label", t.filter);
   const item = (cls, ic, label, fn) => { const b = btn("cat " + cls, null, fn); b.setAttribute("aria-label", label); const i = el("i"); i.innerHTML = ic; i.setAttribute("aria-hidden", "true"); b.append(i, el("span", "", label)); return b; };
