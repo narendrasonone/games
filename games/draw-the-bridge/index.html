@@ -135,9 +135,9 @@ function finishPanel(value, label, rows) {                            // rows: [
 // ---------- text ----------
 const TXT = {
   en: { title: "Draw the", title2: "Bridge", go: "PLAY", how: "Draw a line for the car to drive on!", level: "Level", levels: "Levels", best: "Best", ink: "Ink", total: "Stars", splash: "Splash! Try again!", stuck: "Stuck! Try a smoother line!", loose: "The line must touch the ground!", ink0: "Out of ink!", wet: "Crayons don't work in clouds!", hint: "Follow the dots!",
-        done: "Great Drive!", s3: "Perfect bridge!", s2: "Good bridge!", s1: "You made it!", less: "Use less ink for more stars", next: "Next", again: "Again", all: "All levels done!" },
+        done: "Great Drive!", s3: "Perfect bridge!", s2: "Good bridge!", s1: "You made it!", less: "Use less ink for more stars", fast: "Fastest", newFast: "Fastest yet!", next: "Next", again: "Again", all: "All levels done!" },
   hi: { title: "पुल", title2: "बनाओ", go: "खेलो", how: "गाड़ी के लिए एक लकीर खींचो!", level: "लेवल", levels: "लेवल", best: "सर्वश्रेष्ठ", ink: "रंग", total: "तारे", splash: "छपाक! फिर से करो!", stuck: "अटक गई! सीधी लकीर बनाओ!", loose: "लकीर ज़मीन को छूनी चाहिए!", ink0: "रंग खत्म!", wet: "बादल में रंग नहीं चलता!", hint: "बिंदुओं पर लकीर खींचो!",
-        done: "शानदार ड्राइव!", s3: "एकदम सही पुल!", s2: "अच्छा पुल!", s1: "तुमने कर दिखाया!", less: "कम रंग में ज़्यादा तारे", next: "अगला", again: "फिर से", all: "सारे लेवल पूरे!" }
+        done: "शानदार ड्राइव!", s3: "एकदम सही पुल!", s2: "अच्छा पुल!", s1: "तुमने कर दिखाया!", less: "कम रंग में ज़्यादा तारे", fast: "सबसे तेज़", newFast: "अब तक सबसे तेज़!", next: "अगला", again: "फिर से", all: "सारे लेवल पूरे!" }
 };
 let L = TXT.en;
 
@@ -246,12 +246,13 @@ function runCar(c, dt) {
 
 // ---------- game state ----------
 // title -> draw -> drive -> (oops -> draw) or win -> next level; "levels" is the level list
-D.stars = [];
-let level = 0, ink = 0, limit = 99, s3 = 0, s2 = 0, stroke = null, ghost = [], fails = 0, got = 0, why = "", keys = {}, crayon = null, told = {};
+D.stars = []; D.fast = [];                                            // D.fast[level] = fastest time in seconds
+let time = 0, fastNew = false, level = 0, ink = 0, limit = 99, s3 = 0, s2 = 0, stroke = null, ghost = [], fails = 0, got = 0, why = "", keys = {}, crayon = null, told = {};
 const answer = (lv) => { let t = 0; const p = lv.a, st = { x: p[0], y: p[1], pen: null, ink: 0 }; pieces = []; for (let i = 2; i < p.length; i += 2) addPoint(lv, st, p[i], p[i + 1], 1e9); t = st.ink; pieces = []; return t; };
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const total = () => D.stars.reduce((a, b) => a + (b || 0), 0);
 const open = () => { let n = 0; while (D.stars[n]) n++; return Math.min(n, LEVELS.length - 1); };   // first level not solved yet
-function load(i) { level = i; fails = 0; ghost = []; crayon = null; const a = answer(LEVELS[i]); s3 = a * 1.15 + 2; s2 = a * 1.6 + 4; limit = a * 2.2 + 10; ready(); }
+function load(i) { level = i; time = 0; fails = 0; ghost = []; crayon = null; const a = answer(LEVELS[i]); s3 = a * 1.15 + 2; s2 = a * 1.6 + 4; limit = a * 2.2 + 10; ready(); }
 function ready() { buildLevel(LEVELS[level]); ink = 0; stroke = null; go("draw"); }
 function begin(x, y) { if (state !== "draw" || stroke) return; pieces = []; stroke = { x, y, pen: null, ink: 0 }; addPoint(LEVELS[level], stroke, x, y + 0.01, limit); }
 function extend(x, y) {
@@ -270,6 +271,7 @@ function oops(kind) {
 }
 function won() {
   got = ink <= s3 ? 3 : ink <= s2 ? 2 : 1; go("win"); D.stars[level] = Math.max(D.stars[level] || 0, got); for (let i = 0; i < level; i++) D.stars[i] = D.stars[i] || 0;
+  if (!Array.isArray(D.fast)) D.fast = []; fastNew = !D.fast[level] || time < D.fast[level]; if (fastNew) D.fast[level] = Math.max(1, Math.round(time));
   D.best = total(); confetti(34); tune([523, 659, 784, 1047], 0.1); for (let i = 0; i < got; i++) tone(880 + i * 220, 0.3, "triangle", 0.15, 0, 0.55 + i * 0.25); endRound(D.best);
 }
 
@@ -338,7 +340,7 @@ function drawLines(t) {
 }
 function stars3(x, y, r, n, at) { for (let i = 0; i < 3; i++) { const k = at == null ? 1 : clamp((at - i * 0.25) * 5, 0, 1), on = i < n; star(x + (i - 1) * r * 2.15, y - (i === 1 ? r * 0.22 : 0), r * (on ? 0.4 + 0.6 * k : 1), on && k > 0 ? "#ffd23f" : "#cfc9e0", INK, r * 0.14); } }
 function drawHud() {
-  button("menu", -VW / 2 + 10, 10, 13, 12, "☰", "#fff"); if (state === "drive" || state === "draw") button("redo", VW / 2 - 10, 10, 13, 12, "↻", "#fff");
+  button("menu", -VW / 2 + 10, 10, 13, 12, "☰", "#fff"); if (state === "drive" || state === "draw") button("redo", VW / 2 - 10, 10, 13, 12, "↻", "#fff"); txt(`⏱ ${clock(time)}`, VW / 2 - 3, 24, 6, "#fff", "right", 20, INK);
   txt(`${L.level} ${level + 1}`, 0, 8.5, 8.5, "#fff", "center", 44, INK); const w = 56, x = -w / 2, f = clamp(1 - ink / limit, 0, 1); box(x - 1, 15, w + 2, 6, 3, INK); if (f > 0.02) box(x, 16, w * f, 4, 2, ink <= s3 ? "#5fd38a" : ink <= s2 ? "#ffd23f" : "#ff8a5c");
   for (const [v, n] of [[s3, 3], [s2, 2]]) { const X = x + w * (1 - v / limit); ctx.fillStyle = "#fff"; ctx.fillRect(X - 0.4, 15, 0.8, 6); txt(String(n), X - 2.6, 25.2, 5, "#fff", "center", 0, INK); star(X + 2, 24.8, 2.5, "#ffd23f", INK, 0.6); }
 }
@@ -353,13 +355,16 @@ function drawTitle(t) {
   const p = 1 + Math.sin(t * 4) * 0.03, y = VW > 150 ? VH * 0.3 : VH * 0.38; button("go", 0, y, 54 * p, 17 * p, L.go); txt(L.how, 0, y + 15, 6, "#fff", "center", VW - 8, INK); const b = VH - 13; button("menu", 0, b, 46, 13, `⭐ ${total()} / 90`, "#fff");
 }
 function drawWin() {
-  const a = stT - 0.45; if (a < 0) return; ctx.fillStyle = "rgba(20,16,60,.4)"; ctx.fillRect(-VW / 2, 0, VW, VH); const w = 90, h = 98, y = (VH - h) / 2 + Math.pow(1 - Math.min(1, a * 4), 2) * 40;
+  const a = stT - 0.45; if (a < 0) return; ctx.fillStyle = "rgba(20,16,60,.4)"; ctx.fillRect(-VW / 2, 0, VW, VH); const w = 90, h = 108, y = (VH - h) / 2 + Math.pow(1 - Math.min(1, a * 4), 2) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2); txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10); stars3(0, y + 36, 11, got, a - 0.1); txt(got === 3 ? L.s3 : got === 2 ? L.s2 : L.s1, 0, y + 55, 7, INK, "center", w - 10);
-  txt(total() === 90 || (level === LEVELS.length - 1) ? `${L.all} ⭐ ${total()} / 90` : got < 3 ? L.less : `${L.total}: ${total()} / 90`, 0, y + 65, 5.8, "#6a5f8f", "center", w - 10); button("again", -22, y + 82, 36, 14, L.again, "#fff"); button("next", 22, y + 82, 38, 14, L.next);
+  txt(total() === 90 || (level === LEVELS.length - 1) ? `${L.all} ⭐ ${total()} / 90` : got < 3 ? L.less : `${L.total}: ${total()} / 90`, 0, y + 64, 5.8, "#6a5f8f", "center", w - 10);
+  txt(`⏱ ${clock(time)}`, -29, y + 74, 6.4, INK, "center", 24); txt(fastNew ? `⭐ ${L.newFast}` : `${L.fast}: ${clock(D.fast[level] || 0)}`, 12, y + 74, 6.2, "#d4246b", "center", 56);
+  button("again", -22, y + 92, 36, 14, L.again, "#fff"); button("next", 22, y + 92, 38, 14, L.next);
 }
 
 function update(dt) {
   if (!car) { level = 0; buildLevel(LEVELS[0]); pieces = [[37, 28, 42, 31, 50, 32, 58, 31, 60, 28]]; }
+  if (/^(draw|drive|oops|loose)$/.test(state)) time += dt;
   if (state === "drive") { const r = runCar(car, dt); if (r === "win") won(); else if (r) oops(r); }
   else if (state === "win") { if (stT < 1.2) runCar(car, dt); }
   else if (state === "oops") { if (why === "splash" && stT < 0.6) for (const q of car.p) { q.y -= dt * 12; q.py = q.y; } if (stT > 1.5) ready(); }

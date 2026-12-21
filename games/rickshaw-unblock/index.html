@@ -121,21 +121,22 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, more) {                      // rows: [[icon, text], ...], more: an extra line under the record
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
-  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  const k = Math.min(1, stT * 4), w = 90, h = more ? 116 : 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
-  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
-  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+  ctx.font = `800 6px ${FONT}`; const rw = rows.map(([ic, s]) => ctx.measureText(`${ic} ${s}`).width), sum = rw.reduce((a, b) => a + b, 0), g = 4, f = Math.min(1, (w - 10 - g * (rows.length - 1)) / sum); let X = -(sum * f + g * (rows.length - 1)) / 2;   // each row gets room for its own width
+  rows.forEach(([ic, s], i) => { txt(`${ic} ${s}`, X + rw[i] * f / 2, y + 62, 6, INK, "center", rw[i] * f); X += rw[i] * f + g; });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 74, 6.4, "#d4246b", "center", w - 10); if (more) txt(more, 0, y + 83, 6, INK, "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + (more ? 100 : 92), 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Rickshaw", title2: "Escape", go: "PLAY", how: "Slide the cars and buses away|so the rickshaw can get out!", level: "Level", levels: "All levels", redo: "Restart", undo: "Undo", hint: "Hint", done: "Beep Beep! Free!", lab: "Level complete!", moves: "Moves", goal: "Goal", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 60 levels!", out: "Beep beep!" },
-  hi: { title: "रिक्शा", title2: "निकालो", go: "खेलो", how: "गाड़ियाँ और बसें सरकाओ|ताकि रिक्शा बाहर निकल सके!", level: "लेवल", levels: "सारे लेवल", redo: "फिर से", undo: "वापस", hint: "मदद", done: "पों पों! निकल गए!", lab: "लेवल पूरा!", moves: "चालें", goal: "लक्ष्य", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 60 लेवल!", out: "पों पों!" }
+  en: { title: "Rickshaw", title2: "Escape", go: "PLAY", how: "Slide the cars and buses away|so the rickshaw can get out!", level: "Level", levels: "All levels", redo: "Restart", undo: "Undo", hint: "Hint", done: "Beep Beep! Free!", lab: "Level complete!", moves: "Moves", goal: "Goal", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 60 levels!", out: "Beep beep!", fast: "Fastest", newFast: "Fastest yet!" },
+  hi: { title: "रिक्शा", title2: "निकालो", go: "खेलो", how: "गाड़ियाँ और बसें सरकाओ|ताकि रिक्शा बाहर निकल सके!", level: "लेवल", levels: "सारे लेवल", redo: "फिर से", undo: "वापस", hint: "मदद", done: "पों पों! निकल गए!", lab: "लेवल पूरा!", moves: "चालें", goal: "लक्ष्य", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 60 लेवल!", out: "पों पों!", fast: "सबसे तेज़", newFast: "अब तक सबसे तेज़!" }
 };
 let L = TXT.en;
 
@@ -148,23 +149,24 @@ function solve(c, s0) {                                               // shortes
 }
 
 // ---------- game state ----------
-D.level = 1; D.g = null; D.st = {};
-let level = 1, cars = [], P = [], see = [], past = [], moves = 0, hints = 3, drag = null, tip = null, cur = 0, held = false, useKeys = false, page = 0, T = 14, bx = 0, by = 0, drive = 0;
+D.level = 1; D.g = null; D.st = {}; D.fast = {};                    // D.fast: fastest seconds per level
+let level = 1, cars = [], P = [], see = [], past = [], moves = 0, hints = 3, drag = null, tip = null, cur = 0, held = false, useKeys = false, page = 0, T = 14, bx = 0, by = 0, drive = 0, time = 0, newFast = false;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const wide = () => VW > 150, par = () => JAMS[level - 1].par, stars = () => (moves <= par() ? 3 : moves <= Math.ceil(par() * 1.6) + 1 ? 2 : 1);
 function fit() { T = wide() ? Math.min((VH - 45) / 6, (VW - 120) / 6.5) : Math.min((VW - 12) / 6, (VH - 68) / 6); bx = -T * 3 - (wide() ? 20 : 3); by = (wide() ? 28 : 27) + (wide() ? 0 : Math.max(0, VH - 68 - T * 6) * 0.35); }
-function start(n, g) { level = clamp(n, 1, LEVELS); cars = carsOf(JAMS[level - 1].g); P = cars.map((c) => (c.v ? c.y : c.x)); moves = 0; hints = 3; past = []; if (g && g.p.length === P.length) { P = g.p.slice(); moves = g.k; hints = g.h; } see = P.slice(); drag = tip = null; cur = 0; held = false; drive = 0; newBest = false; parts = []; pops = []; fit(); go("play"); tune([392, 523, 659], 0.09); }
-function keep() { D.g = { n: level, p: P, k: moves, h: hints }; save(); }
+function start(n, g) { level = clamp(n, 1, LEVELS); cars = carsOf(JAMS[level - 1].g); P = cars.map((c) => (c.v ? c.y : c.x)); moves = 0; hints = 3; past = []; time = 0; newFast = false; if (g && g.p.length === P.length) { P = g.p.slice(); moves = g.k; hints = g.h; time = Math.max(0, +g.t || 0); } see = P.slice(); drag = tip = null; cur = 0; held = false; drive = 0; newBest = false; parts = []; pops = []; fit(); go("play"); tune([392, 523, 659], 0.09); }
+function keep() { D.g = { n: level, p: P, k: moves, h: hints, t: Math.round(time) }; save(); }
 function room(i) {                                                    // how far car i can slide: [smallest, largest] place
   const used = new Set(), c = cars[i]; cars.forEach((p, j) => { if (j !== i) for (let k = 0; k < p.l; k++) used.add(p.v ? (P[j] + k) * 6 + p.x : p.y * 6 + P[j] + k); }); const f = (k) => used.has(c.v ? k * 6 + c.x : c.y * 6 + k); let a = P[i], b = P[i]; while (a > 0 && !f(a - 1)) a--; while (b + c.l < 6 && !f(b + c.l)) b++; return [a, b];
 }
 function slide(i, n) { if (n === P[i]) return; past.push(P.slice()); P[i] = n; moves++; tip = null; noise(0.12, 500, 0.06); tone(190, 0.08, "triangle", 0.12, 150); if (P[0] === 4) win(); else keep(); }
-function win() { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); D.st[level] = Math.max(D.st[level] || 0, stars()); newBest = level > D.best; if (newBest) D.best = level; D.g = null; save(); drag = null; held = false; go("win"); tone(440, 0.14, "square", 0.07, 0, 0.1); tone(440, 0.22, "square", 0.07, 0, 0.32); }
+function win() { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); D.st[level] = Math.max(D.st[level] || 0, stars()); newBest = level > D.best; if (newBest) D.best = level; if (!D.fast || typeof D.fast !== "object") D.fast = {}; const f = +D.fast[level] || 0; newFast = !f || time < f; if (newFast) D.fast[level] = Math.max(1, Math.round(time)); D.g = null; save(); drag = null; held = false; go("win"); tone(440, 0.14, "square", 0.07, 0, 0.1); tone(440, 0.22, "square", 0.07, 0, 0.32); }
 function hint() { if (hints < 1 || tip) { tone(200, 0.06, "sine", 0.07); return; } const w = solve(cars, P); if (!w || !w.length) return; hints--; tip = { i: w[0][0], n: w[0][1] }; tune([784, 988], 0.09); keep(); }
 function undo() { if (!past.length) { tone(200, 0.06, "sine", 0.07); return; } P = past.pop(); moves = Math.max(0, moves - 1); tip = null; tone(560, 0.1, "sine", 0.1, 380); keep(); }
 
 // ---------- input ----------
 function press(id) {
-  if (id === "levels") { page = Math.floor((D.level - 1) / 20); go("levels"); } else if (id === "home") go("title"); else if (id === "prev") page = Math.max(0, page - 1); else if (id === "next") page = Math.min(2, page + 1); else if (id[0] === "#") start(+id.slice(1)); else if (state === "play") { if (id === "redo") { start(level); keep(); } else if (id === "undo") undo(); else if (id === "hint") hint(); } else if (id === "again") { if (level < LEVELS) start(level + 1); else press("levels"); } else if (id === "go") { if (D.g) start(D.g.n, D.g); else start(D.level); }
+  if (id === "levels") { if (state === "play") keep(); page = Math.floor((D.level - 1) / 20); go("levels"); } else if (id === "home") go("title"); else if (id === "prev") page = Math.max(0, page - 1); else if (id === "next") page = Math.min(2, page + 1); else if (id[0] === "#") start(+id.slice(1)); else if (state === "play") { if (id === "redo") { start(level); keep(); } else if (id === "undo") undo(); else if (id === "hint") hint(); } else if (id === "again") { if (level < LEVELS) start(level + 1); else press("levels"); } else if (id === "go") { if (D.g) start(D.g.n, D.g); else start(D.level); }
 }
 const carAt = (x, y) => { const c = Math.floor((x - bx) / T), r = Math.floor((y - by) / T); return cars.findIndex((p, i) => (p.v ? c === p.x && r >= P[i] && r < P[i] + p.l : r === p.y && c >= P[i] && c < P[i] + p.l)); };
 function down(x, y, e) { useKeys = false; if (state !== "play" || drag) return; const i = carAt(x, y); if (i < 0) return; const [a, b] = room(i); drag = { id: e.pointerId, i, a, b, s: cars[i].v ? y : x, from: P[i] }; cur = i; tone(300, 0.05, "sine", 0.08); }
@@ -176,7 +178,7 @@ function key(k, on) {
   const mid1 = (i) => (cars[i].v ? [cars[i].x + 0.5, P[i] + cars[i].l / 2] : [P[i] + cars[i].l / 2, cars[i].y + 0.5]), [mx, my] = mid1(cur); let b = -1, bd = 1e9; cars.forEach((_, i) => { const [x, y] = mid1(i), f = (x - mx) * dx + (y - my) * dy, g = Math.abs((x - mx) * dy) + Math.abs((y - my) * dx); if (i !== cur && f > 0.2 && f + g * 2 < bd) { bd = f + g * 2; b = i; } }); if (b >= 0) cur = b;
 }
 function update(dt) {
-  if (!cars.length || state === "title" || state === "levels") return; fit(); P.forEach((p, i) => { if (!drag || drag.i !== i) see[i] += (p - see[i]) * Math.min(1, dt * 16); });
+  if (!cars.length || state === "title" || state === "levels") return; fit(); if (state === "play") time += dt; P.forEach((p, i) => { if (!drag || drag.i !== i) see[i] += (p - see[i]) * Math.min(1, dt * 16); });
   if (state === "win") { if (stT > 0.45) { drive += dt * (3 + drive * 5); const x = bx + (4.1 + drive) * T; if (Math.random() < 0.6 && x < VW / 2) parts.push({ x, y: by + 2.75 * T, vx: -12, vy: -6, life: 0.7, r: 1.6, col: "rgba(255,255,255,.7)" }); } if (stT - dt < 0.5 && stT >= 0.5) { confetti(60); say(L.out, 0, by + T * 1.4, 12, "#ffe14d"); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } if (stT > 2.3) { go("done"); endRound(level); } }
 }
 
@@ -206,7 +208,7 @@ function drawRoad(t) {
 }
 function stars3(x, y, r, n) { for (let i = 0; i < 3; i++) star(x + (i - 1) * r * 2.2, y, r, i < n ? "#ffd83d" : "rgba(255,255,255,.55)", INK, r * 0.22); }
 function drawHud() {
-  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, -3, 12, 11.5, "#ffe14d", "center", 46, INK); txt(`${L.moves}: ${moves}`, VW / 2 - 4, 9, 5.6, "#fff", "right", 27, INK); txt(`${L.goal}: ${par()}`, VW / 2 - 4, 16.5, 5.6, "#bff5c8", "right", 27, INK);
+  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, -3, 12, 11.5, "#ffe14d", "center", 46, INK); txt(`${L.moves}: ${moves}`, VW / 2 - 4, 6, 5.4, "#fff", "right", 27, INK); txt(`${L.goal}: ${par()}`, VW / 2 - 4, 12.4, 5.4, "#bff5c8", "right", 27, INK); txt(`⏱ ${clock(time)}`, VW / 2 - 4, 18.8, 5.4, "#fff", "right", 27, INK);
   const B = [["undo", `↩ ${L.undo}`, "#ffd23f", past.length], ["redo", `⟳ ${L.redo}`, "#fff", moves], ["hint", `💡 ${L.hint} ${hints}`, "#9ff0ff", hints]]; B.forEach(([id, s, c, on], i) => { ctx.globalAlpha = on ? 1 : 0.5; if (wide()) button(id, Math.min(VW / 2 - 25, bx + T * 6 + 42), (i ? VH * 0.6 : by + T * 1) + (i > 1 ? 20 : 0), 44, 15, s, c); else button(id, (i - 1) * 32.4, VH - 13, 31, 14, s, c); ctx.globalAlpha = 1; });
 }
 function drawLevels() {
@@ -220,7 +222,7 @@ function drawTitle(t) {
   const V = (i, l, x, y, v) => { ctx.save(); ctx.translate(x, y); if (v) ctx.rotate(-Math.PI / 2); vehicle(i, s, l); ctx.restore(); }; V(5, 3, -s * 0.9, yy + s * 0.5); V(2, 2, s * 1.25, yy + s * (2 - u * 1.02), 1); V(4, 3, -s * 0.95, yy + s * 2.5); if (w) { V(3, 3, s * 3.2, yy + s * 0.5); V(1, 2, s * 3.6, yy + s * 2.5); V(8, 2, -s * 4, yy + s * 2.5); } ctx.save(); ctx.translate(-s * 0.8 + go1, yy + s * 1.5 + (k > 1.4 ? Math.sin(t * 30) * 0.2 : 0)); rickshaw(s, t); ctx.restore();
   const p = 1 + Math.sin(t * 4) * 0.03, n = D.g ? D.g.n : D.level, more = D.level > 1; button("go", 0, b, 60 * p, 17 * p, n > 1 || D.g ? `${L.level} ${n}` : L.go); if (more) button("levels", 0, b + 18, 46, 11.5, L.levels, "#fff"); help(b + (more ? 30.5 : 16));
 }
-function draw(t) { drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawRoad(t); if (state === "play") { drawHud(); if (level < 3 && !moves) help(wide() ? VH - 4.6 : Math.min(VH - 33, by + T * 6 + 12)); } else txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); drawParts(); drawPops(); if (state === "done") { const n = stars(); finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.moves}: ${moves}`], ["⭐", `${n}/3`]]); } }
+function draw(t) { drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawRoad(t); if (state === "play") { drawHud(); if (level < 3 && !moves) help(wide() ? VH - 4.6 : Math.min(VH - 33, by + T * 6 + 12)); } else txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); drawParts(); drawPops(); if (state === "done") { const n = stars(); finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.moves}: ${moves}`], ["⭐", `${n}/3`], ["⏱", clock(time)]], newFast ? `⭐ ${L.newFast} ⭐` : `⏱ ${L.fast}: ${clock(D.fast[level] || time)}`); } }
 
 // ---------- input ----------
 const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
@@ -263,7 +265,7 @@ function frame(now) {
 // ---------- boot ----------
 (async () => {
   resize(); addEventListener("resize", resize);
-  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  const pause = () => { if (!paused) { paused = true; if (state === "play" && cars.length) keep(); else save(); } }, resume = () => { paused = false; };
   if (SDK) {
     try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
     try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}

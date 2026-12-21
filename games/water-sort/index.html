@@ -121,21 +121,22 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, note) {                      // rows: [[icon, text], ...]; note: an extra line under them
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
-  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  const k = Math.min(1, stT * 4), w = 90, h = note ? 116 : 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
   rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
-  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+  const n = note ? 8 : 0; if (note) txt(note, 0, y + 72, 6, "#2a7a52", "center", w - 10);
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75 + n, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92 + n, 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Water", title2: "Sort", go: "PLAY", how: "Tap a tube, then tap|where to pour!", level: "Level", levels: "All levels", undo: "Undo", redo: "Restart", extra: "Tube", stuck: "Stuck? Undo, or add a tube!", full: "Lovely!", done: "All Sorted!", lab: "Level complete!", moves: "Moves", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 100 levels!" },
-  hi: { title: "पानी", title2: "छाँटो", go: "खेलो", how: "नली चुनो, फिर जहाँ|डालना है वहाँ टैप करो!", level: "लेवल", levels: "सारे लेवल", undo: "वापस", redo: "फिर से", extra: "नली", stuck: "अटक गए? वापस जाओ या नली जोड़ो!", full: "बढ़िया!", done: "सब छँट गया!", lab: "लेवल पूरा!", moves: "चालें", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 100 लेवल!" }
+  en: { title: "Water", title2: "Sort", go: "PLAY", how: "Tap a tube, then tap|where to pour!", level: "Level", levels: "All levels", undo: "Undo", redo: "Restart", extra: "Tube", stuck: "Stuck? Undo, or add a tube!", full: "Lovely!", done: "All Sorted!", lab: "Level complete!", moves: "Moves", fast: "Fastest", newFast: "Fastest yet!", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 100 levels!" },
+  hi: { title: "पानी", title2: "छाँटो", go: "खेलो", how: "नली चुनो, फिर जहाँ|डालना है वहाँ टैप करो!", level: "लेवल", levels: "सारे लेवल", undo: "वापस", redo: "फिर से", extra: "नली", stuck: "अटक गए? वापस जाओ या नली जोड़ो!", full: "बढ़िया!", done: "सब छँट गया!", lab: "लेवल पूरा!", moves: "चालें", fast: "सबसे तेज़", newFast: "अब तक सबसे तेज़!", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 100 लेवल!" }
 };
 let L = TXT.en;
 
@@ -155,14 +156,16 @@ function make(n) {
 
 // ---------- game state ----------
 let level = 1, tubes = [], moves = 0, sel = -1, pour = null, past = [], extra = true, next = null, lift = [], corks = [], cur = 0, useKeys = false, page = 0, warned = false;
-D.level = 1;
+D.level = 1; D.fast = {};                                             // D.fast[level] = fastest time in seconds
+let time = 0, fastNew = false;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 let TW = 11, UH = 10, pos = [];
 function fit() {
   const m = tubes.length || 5, wide = VW > 190, rows = wide ? 1 : m > 5 ? 2 : 1, k = Math.ceil(m / rows), y0 = 25, y1 = VH - (wide ? 24 : 30), rowH = (y1 - y0) / rows, gapX = Math.min(22, (VW - 6) / k); TW = Math.min(gapX * 0.72, rows > 1 ? 13 : 15); UH = Math.min(TW * 0.98, (rowH - 17) / 4.5); TW = Math.min(TW, UH * 1.25); pos = [];
   for (let i = 0; i < m; i++) { const r = Math.floor(i / k), inRow = r < rows - 1 ? k : m - k * (rows - 1); pos.push([((i % k) - (inRow - 1) / 2) * gapX, y0 + rowH * r + (rowH + UH * 4.4) / 2 + 4]); }
 }
 const tubeH = () => UH * 4.45;
-function start(n) { level = clamp(n, 1, LEVELS); tubes = make(level); moves = 0; sel = -1; pour = null; past = []; extra = true; next = null; warned = false; corks = tubes.map(() => 0); lift = tubes.map(() => 0); newBest = false; parts = []; pops = []; cur = 0; go("play"); tune([392, 523, 659], 0.09); }
+function start(n) { level = clamp(n, 1, LEVELS); tubes = make(level); moves = 0; time = 0; sel = -1; pour = null; past = []; extra = true; next = null; warned = false; corks = tubes.map(() => 0); lift = tubes.map(() => 0); newBest = false; parts = []; pops = []; cur = 0; go("play"); tune([392, 523, 659], 0.09); }
 function tapTube(i) {
   if (state !== "play") return; if (pour) { next = i; return; } if (sel < 0) { if (!tubes[i].length || isDone(tubes[i])) { tone(220, 0.06, "sine", 0.07); return; } sel = i; tone(520, 0.07, "sine", 0.12, 680); return; } if (sel === i) { sel = -1; tone(440, 0.06, "sine", 0.1, 340); return; }
   const a = tubes[sel], b = tubes[i]; if (!canPour(a, b)) { if (a.length && tubes[i].length && !isDone(tubes[i])) { sel = i; tone(520, 0.07, "sine", 0.12, 680); } else { tone(230, 0.09, "sine", 0.1, 180); sel = -1; } return; }
@@ -174,7 +177,7 @@ function landed() {
 }
 function undo() { if (pour || !past.length) { tone(200, 0.06, "sine", 0.07); return; } const n = tubes.length; tubes = past.pop(); while (tubes.length < n) tubes.push([]); sel = -1; warned = false; corks = tubes.map((t, i) => (isDone(t) ? corks[i] || 1 : 0)); tone(560, 0.12, "sine", 0.1, 380); }
 function addTube() { if (!extra || pour) { tone(200, 0.06, "sine", 0.07); return; } extra = false; tubes.push([]); corks.push(0); lift.push(0); fit(); burst(...pos[tubes.length - 1], ["#bfe8ff", "#fff"], 14, 26, 10); tune([523, 784], 0.08); }
-function win() { go("win"); D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); }
+function win() { go("win"); if (!D.fast || typeof D.fast !== "object") D.fast = {}; fastNew = !D.fast[level] || time < D.fast[level]; if (fastNew) D.fast[level] = Math.max(1, Math.round(time)); D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); }
 
 // ---------- input ----------
 function press(id) {
@@ -187,6 +190,7 @@ function key(k, on) {
   if (n === "ArrowLeft") cur = (cur + m - 1) % m; if (n === "ArrowRight") cur = (cur + 1) % m; if (half && n === "ArrowDown" && cur < half) cur = Math.min(m - 1, cur + half); if (half && n === "ArrowUp" && cur >= half) cur -= half; if (ok) tapTube(cur);
 }
 function update(dt) {
+  if (state === "play") time += dt;
   if (state === "title" && !tubes.length) { tubes = [[0, 1, 2, 2], [1, 0, 0], [3, 3, 3, 3], [2, 1, 1]]; corks = [0, 0, 1, 0]; lift = [0, 0, 0, 0]; } fit(); for (let i = 0; i < tubes.length; i++) { lift[i] += ((i === sel ? 1 : 0) - lift[i]) * Math.min(1, dt * 14); if (corks[i] > 0) corks[i] = Math.min(1, corks[i] + dt * 4); } if (pour && state === "play") { pour.t += dt / pour.d; if (pour.t >= 1) landed(); } if (state === "win" && stT > 1.3) { go("done"); endRound(level); }
 }
 
@@ -215,7 +219,7 @@ function drawTubes(t) {
   }
 }
 function tool(id, x, y, w, label, col, on) { ctx.globalAlpha = on ? 1 : 0.5; button(id, x, y, w, 13, label, col); ctx.globalAlpha = 1; }
-function drawHud() { const y = 12; button("levels", -VW / 2 + 11, y, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, y, 12, "#ffe14d", "center", 56, INK); txt(`👆 ${moves}`, VW / 2 - 4, y, 7, "#fff", "right", 22, INK); const b = VH - 12, w = Math.min(31, (VW - 8) / 3), g = w + 1.6; tool("undo", -g, b, w, `↩ ${L.undo}`, "#ffd23f", past.length); tool("redo", 0, b, w, `⟳ ${L.redo}`, "#fff", moves); tool("extra", g, b, w, `+ ${L.extra}`, "#9ff0b8", extra); }
+function drawHud() { const y = 12; button("levels", -VW / 2 + 11, y, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, y, 12, "#ffe14d", "center", Math.min(56, VW - 54), INK); txt(`👆 ${moves}`, VW / 2 - 4, y - 3.5, 6.4, "#fff", "right", 22, INK); txt(`⏱ ${clock(time)}`, VW / 2 - 4, y + 4, 6.4, "#fff", "right", 22, INK); const b = VH - 12, w = Math.min(31, (VW - 8) / 3), g = w + 1.6; tool("undo", -g, b, w, `↩ ${L.undo}`, "#ffd23f", past.length); tool("redo", 0, b, w, `⟳ ${L.redo}`, "#fff", moves); tool("extra", g, b, w, `+ ${L.extra}`, "#9ff0b8", extra); }
 function drawLevels(t) {
   txt(L.levels, 0, 14, 11, "#ffe14d", "center", 60, INK); button("home", -VW / 2 + 11, 13, 15, 12, "✕", "#fff"); const g = Math.min(18.6, (VH - 52) / 5), gx = Math.min(VW > 150 ? 26 : 18.6, (VW - 6) / 5); for (let i = 0; i < 25; i++) { const n = page * 25 + i + 1, x = ((i % 5) - 2) * gx, y = 32 + g / 2 + Math.floor(i / 5) * g, open = n <= D.level; if (open) button("#" + n, x, y, gx - 2.6, g - 3.4, String(n), n === D.level ? "#ffd23f" : n <= D.best ? "#9ff0b8" : "#fff"); else { box(x - gx / 2 + 1.3, y - g / 2 + 1.7, gx - 2.6, g - 3.4, 4, "rgba(255,255,255,.16)"); txt(String(n), x, y, 6, "rgba(255,255,255,.5)"); } }
   const y = 32 + g * 5 + 9; if (page) button("prev", -26, y, 18, 12, "◀", "#fff"); txt(`${page * 25 + 1}–${page * 25 + 25}`, 0, y, 7.6, "#fff", "center", 30, INK); if (page < 3) button("next", 26, y, 18, 12, "▶", "#fff");
@@ -227,7 +231,7 @@ function drawTitle(t) {
   const p = 1 + Math.sin(t * 4) * 0.03, more = D.level > 1; button("go", 0, b, 60 * p, 17 * p, more ? `${L.level} ${D.level}` : L.go); if (more) button("levels", 0, b + 18, 46, 11.5, L.levels, "#fff"); help(b + (more ? 30.5 : 15.5));
 }
 function draw(t) {
-  fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(t); return; } drawTubes(t); if (state !== "done") drawHud(); drawParts(); if (state === "play" && moves < 1 && level < 3) help(VH - (VW < 150 ? 31 : 24.5)); drawPops(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.moves}: ${moves}`]]);
+  fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(t); return; } drawTubes(t); if (state !== "done") drawHud(); drawParts(); if (state === "play" && moves < 1 && level < 3) help(VH - (VW < 150 ? 31 : 24.5)); drawPops(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.moves}: ${moves}`], ["⏱", clock(time)]], fastNew ? `⭐ ${L.newFast} ⭐` : `🏆 ${L.fast}: ${clock(D.fast[level] || 0)}`);
 }
 
 // ---------- input ----------

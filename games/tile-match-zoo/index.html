@@ -111,9 +111,10 @@ function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b 
 const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
 
 // ---------- shared game flow ----------
-let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 }, time = 0, newFast = false;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function go(s) { state = s; stT = 0; }
-function save() { if (loaded) store.save(D); }
+function save() { if (loaded) { if (state === "play" && D.g) D.g.c = Math.round(time); store.save(D); } }
 async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
   rounds++; save();
   if (SDK) {
@@ -121,21 +122,21 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, more) {                      // rows: [[icon, text], ...]; more: an extra line under the record
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
   const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
-  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  const m = more ? 1 : 0; rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62 - m * 2, 6, INK, "center", (w - 12) / rows.length); });
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75 - m * 4.5, m ? 5.8 : 6.4, "#d4246b", "center", w - 10); if (more) txt(more, 0, y + 78.5, 5.8, "#1f7a8c", "center", w - 10);
   ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Tile Match", title2: "Zoo", go: "PLAY", how: "Tap the bright tiles.|Three of the same animal fly away!", level: "Level", levels: "All levels", undo: "Undo", room: "Make room", roomS: "Room", mix: "Mix", full: "The tray is full!", tip: "Make some room, or try again", tip2: "Good try! Have another go", retry: "Try again", nice: ["Yay!", "Super!", "Hooray!", "Wow!"], done: "Happy Zoo!", lab: "Level complete!", sets: "Animal trios", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 50 levels!" },
-  hi: { title: "टाइल मैच", title2: "ज़ू", go: "खेलो", how: "चमकीली टाइलें छुओ।|एक जैसे तीन जानवर उड़ जाएँगे!", level: "लेवल", levels: "सारे लेवल", undo: "वापस", room: "जगह बनाओ", roomS: "जगह", mix: "मिलाओ", full: "ट्रे भर गई!", tip: "जगह बनाओ या फिर से खेलो", tip2: "अच्छी कोशिश! फिर से खेलो", retry: "फिर से खेलो", nice: ["वाह!", "शाबाश!", "हुर्रे!", "कमाल!"], done: "खुश चिड़ियाघर!", lab: "लेवल पूरा!", sets: "तिकड़ियाँ", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 50 लेवल!" }
+  en: { title: "Tile Match", title2: "Zoo", go: "PLAY", how: "Tap the bright tiles.|Three of the same animal fly away!", level: "Level", levels: "All levels", undo: "Undo", room: "Make room", roomS: "Room", mix: "Mix", full: "The tray is full!", tip: "Make some room, or try again", tip2: "Good try! Have another go", retry: "Try again", nice: ["Yay!", "Super!", "Hooray!", "Wow!"], done: "Happy Zoo!", lab: "Level complete!", sets: "Animal trios", best: "Highest level", time: "Time", fast: "Fastest", fastNew: "Fastest yet!", newBest: "New highest level!", again: "Next level", all: "All 50 levels!" },
+  hi: { title: "टाइल मैच", title2: "ज़ू", go: "खेलो", how: "चमकीली टाइलें छुओ।|एक जैसे तीन जानवर उड़ जाएँगे!", level: "लेवल", levels: "सारे लेवल", undo: "वापस", room: "जगह बनाओ", roomS: "जगह", mix: "मिलाओ", full: "ट्रे भर गई!", tip: "जगह बनाओ या फिर से खेलो", tip2: "अच्छी कोशिश! फिर से खेलो", retry: "फिर से खेलो", nice: ["वाह!", "शाबाश!", "हुर्रे!", "कमाल!"], done: "खुश चिड़ियाघर!", lab: "लेवल पूरा!", sets: "तिकड़ियाँ", best: "सबसे ऊँचा लेवल", time: "समय", fast: "सबसे तेज़", fastNew: "अब तक सबसे तेज़!", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 50 लेवल!" }
 };
 let L = TXT.en;
 
@@ -159,16 +160,16 @@ function make(n) {
 }
 
 // ---------- game state ----------
-D.level = 1; D.g = null;
+D.level = 1; D.g = null; D.fast = {}; const fastKey = () => level;
 let level = 1, tiles = [], tray = [], past = [], rooms = 1, mixes = 1, full = false, sets = 0, cur = 0, useKeys = false, page = 0, T = 13, bx = 0, by = 0, ty = 0, TS = 13;
 const wide = () => VW > 150, onPile = (t) => !t.in && !t.gone, isFree = (t) => onPile(t) && (t.shelf || !tiles.some((b) => onPile(b) && !b.shelf && over(b, t)));
 function fit() { const xs = tiles.map((t) => t.x), ys = tiles.map((t) => t.y), w = Math.max(...xs) / 2 + 1, h = Math.max(...ys) / 2 + 1, top = 24; TS = wide() ? 13.5 : (VW - 9) / SLOTS; ty = wide() ? VH - 12 : VH - 33; const hh = ty - TS * 1.75 - top; T = Math.min((wide() ? VW - 130 : VW - 8) / w, hh / h, 17); bx = -w * T / 2; by = top + (hh - h * T) / 2; }
 function spot(t) { if (t.shelf && !t.in) return [(t.shelf - 2) * TS * 1.08, ty - TS * 1.28, TS * 0.96]; if (!t.in) return [bx + (t.x / 2 + 0.5) * T, by + (t.y / 2 + 0.5) * T - t.z * T * 0.05, T]; const i = tray.indexOf(t); return [(i - (SLOTS - 1) / 2) * TS, ty, TS * 0.96]; }
 function start(n, g) {
   level = clamp(n, 1, LEVELS); tiles = make(level).tiles; tray = []; past = []; rooms = mixes = 1; full = false; sets = 0; if (g && g.k.length === tiles.length) { tiles.forEach((t, i) => { t.k = g.k[i]; const s = g.s[i]; if (s === 9) t.gone = 2; else if (s > 0 && s < 4) t.shelf = s; }); tray = g.t.map((i) => tiles[i]); tray.forEach((t) => { t.in = true; }); rooms = g.r; mixes = g.m; sets = g.q; full = tray.length >= SLOTS; }
-  fit(); tiles.forEach((t, i) => { const [x, y, s] = spot(t); t.sx = x; t.sy = g ? y : -20 - i * 1.2; t.ss = s; t.pop = 0; }); const a = tiles.find(isFree); cur = a ? a.id : 0; newBest = false; parts = []; pops = []; go("play"); tune([392, 523, 659], 0.09);
+  fit(); tiles.forEach((t, i) => { const [x, y, s] = spot(t); t.sx = x; t.sy = g ? y : -20 - i * 1.2; t.ss = s; t.pop = 0; }); const a = tiles.find(isFree); cur = a ? a.id : 0; newBest = newFast = false; time = g ? +g.c || 0 : 0; parts = []; pops = []; go("play"); tune([392, 523, 659], 0.09);
 }
-function keep() { D.g = { n: level, k: tiles.map((t) => t.k), s: tiles.map((t) => (t.gone ? 9 : t.shelf || 0)), t: tray.filter((t) => !t.gone).map((t) => t.id), r: rooms, m: mixes, q: sets }; save(); }
+function keep() { D.g = { n: level, k: tiles.map((t) => t.k), s: tiles.map((t) => (t.gone ? 9 : t.shelf || 0)), t: tray.filter((t) => !t.gone).map((t) => t.id), r: rooms, m: mixes, q: sets, c: Math.round(time) }; save(); }
 const held = () => tray.filter((t) => !t.gone);
 function take(t) {                                                    // a tile goes to the tray, next to others of its kind
   if (full || !isFree(t) || held().length >= SLOTS) { tone(210, 0.07, "sine", 0.08); t.pop = 0.5; return; } t.was = t.shelf || 0; t.in = true; t.shelf = 0; let at1 = tray.length; for (let i = 0; i < tray.length; i++) if (!tray[i].gone && tray[i].k === t.k) at1 = i + 1; tray.splice(at1, 0, t); past.push(t); tone(440 + held().length * 40, 0.08, "triangle", 0.14, 620);
@@ -178,7 +179,7 @@ function take(t) {                                                    // a tile 
 function undo() { const t = past.pop(); if (!t) { tone(210, 0.07, "sine", 0.08); return; } tray.splice(tray.indexOf(t), 1); t.in = false; t.shelf = t.was; full = false; tone(560, 0.1, "sine", 0.1, 380); keep(); }
 function room() { const h = held(); if (rooms < 1 || !h.length || tiles.some((t) => t.shelf && !t.in)) { tone(210, 0.07, "sine", 0.08); return; } rooms--; h.slice(-3).forEach((t, i) => { tray.splice(tray.indexOf(t), 1); t.in = false; t.shelf = i + 1; }); past = []; full = false; tune([523, 659], 0.08); keep(); }
 function mixUp() { const p = tiles.filter(onPile); if (mixes < 1 || p.length < 2) { tone(210, 0.07, "sine", 0.08); return; } mixes--; const h = held(); if (h.length === SLOTS - 1 && h.every((a) => h.every((b) => a === b || a.k !== b.k))) { const q = p.find((t) => t.k === h[0].k), o = h[5]; q.k = o.k; o.k = h[0].k; o.pop = 1; tray.splice(tray.indexOf(o), 1); tray.splice(tray.indexOf(h[0]) + 1, 0, o); } /* six different animals could never be won: one of them swaps with a pile tile */ const order = deal(p, p.map((t) => t.k), h.map((t) => t.k), Math.random, 3); p.forEach((t) => { t.pop = 1; }); past = []; tune([392, 494, 587, 784], 0.06); noise(0.3, 1500, 0.05, 0.05); keep(); return order; }
-function win() { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; D.g = null; save(); go("win"); }
+function win() { setFast(); D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; D.g = null; save(); go("win"); }
 
 // ---------- input ----------
 function press(id) {
@@ -193,7 +194,7 @@ function key(k, on) {
   const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k, dx = n === "ArrowLeft" ? -1 : n === "ArrowRight" ? 1 : 0, dy = n === "ArrowUp" ? -1 : n === "ArrowDown" ? 1 : 0, [cx, cy] = spot(c); let b = null, bd = 1e9; for (const t of free) { const [x, y] = spot(t), f = (x - cx) * dx + (y - cy) * dy, g = Math.abs((x - cx) * dy) + Math.abs((y - cy) * dx); if (t !== c && f > 1 && f + g * 2 < bd) { bd = f + g * 2; b = t; } } if (b) cur = b.id;
 }
 function update(dt) {
-  if (!tiles.length || state === "title" || state === "levels") return; fit(); for (const t of tiles) { if (t.gone >= 2) continue; const [x, y, s] = spot(t), f = Math.min(1, dt * (t.in ? 14 : 10)); t.sx += (x - t.sx) * f; t.sy += (y - t.sy) * f; t.ss += (s - t.ss) * f; t.pop = Math.max(0, t.pop - dt * 3); if (t.gone) { const was = t.gone; t.gone += dt * 2.4; if (was < 0.62 && t.gone >= 0.62) { burst(t.sx, t.sy, [TINT[t.k], "#fff", "#ffe14d"], 9, 30, 12); if (tray.filter((q) => q.gone && q.k === t.k).indexOf(t) === 1) say(any(L.nice), t.sx, t.sy - 9, 8, "#ffe14d"); } if (t.gone >= 1) { t.gone = 2; tray.splice(tray.indexOf(t), 1); } } }
+  if (!tiles.length || state === "title" || state === "levels") return; if (state === "play" && !full) time += dt; fit(); for (const t of tiles) { if (t.gone >= 2) continue; const [x, y, s] = spot(t), f = Math.min(1, dt * (t.in ? 14 : 10)); t.sx += (x - t.sx) * f; t.sy += (y - t.sy) * f; t.ss += (s - t.ss) * f; t.pop = Math.max(0, t.pop - dt * 3); if (t.gone) { const was = t.gone; t.gone += dt * 2.4; if (was < 0.62 && t.gone >= 0.62) { burst(t.sx, t.sy, [TINT[t.k], "#fff", "#ffe14d"], 9, 30, 12); if (tray.filter((q) => q.gone && q.k === t.k).indexOf(t) === 1) say(any(L.nice), t.sx, t.sy - 9, 8, "#ffe14d"); } if (t.gone >= 1) { t.gone = 2; tray.splice(tray.indexOf(t), 1); } } }
   if (state === "win") { if (stT - dt < 0.6 && stT >= 0.6) { confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } if (stT > 1.9) { go("done"); endRound(level); } }
 }
 
@@ -231,7 +232,7 @@ function drawPile(t) {
   for (const q of tray) { const g = q.gone || 0, u = g > 0.4 ? clamp((g - 0.4) * 1.7, 0, 1) : 0; if (g >= 2) continue; ctx.globalAlpha = 1 - u; tile(q.k, q.sx, q.sy - u * 12, q.ss * (1 + (g > 0 ? Math.sin(Math.min(1, g * 2) * 3.1) * 0.18 : 0)), false); ctx.globalAlpha = 1; }
 }
 function drawHud() {
-  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 52, INK); txt(`🐾 ${tiles.filter(onPile).length}`, VW / 2 - 4, 12, 7, "#fff", "right", 24, INK); const busy = tiles.some((t) => t.shelf && !t.in), B = [["undo", `↩ ${L.undo}`, "#ffd23f", past.length], ["room", wide() ? `${L.room} ${rooms}` : `⤴ ${L.roomS} ${rooms}`, "#9ff0b8", rooms && held().length && !busy], ["mix", `🔀 ${L.mix} ${mixes}`, "#9ff0ff", mixes]];
+  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", wide() ? 52 : 44, INK); if (wide()) { txt(`🐾 ${tiles.filter(onPile).length}`, VW / 2 - 4, 12, 7, "#fff", "right", 24, INK); txt(`⏱ ${clock(time)}`, -VW / 2 + 22, 12, 8, "#fff", "left", 34, INK); } else { txt(`🐾 ${tiles.filter(onPile).length}`, VW / 2 - 4, 8.4, 6.4, "#fff", "right", 22, INK); txt(`⏱ ${clock(time)}`, VW / 2 - 4, 16.6, 6.4, "#fff", "right", 22, INK); } const busy = tiles.some((t) => t.shelf && !t.in), B = [["undo", `↩ ${L.undo}`, "#ffd23f", past.length], ["room", wide() ? `${L.room} ${rooms}` : `⤴ ${L.roomS} ${rooms}`, "#9ff0b8", rooms && held().length && !busy], ["mix", `🔀 ${L.mix} ${mixes}`, "#9ff0ff", mixes]];
   B.forEach(([id, s, c, on], i) => { ctx.globalAlpha = on ? 1 : 0.55; if (wide()) button(id, VW / 2 - 27, VH * 0.36 + i * 20, 46, 15, s, c); else button(id, (i - 1) * 32.4, VH - 12, 31, 13.5, s, c); ctx.globalAlpha = 1; });
 }
 function drawFull() { btns = btns.filter((b) => b.id === "undo" || b.id === "levels"); const y = wide() ? VH * 0.36 : VH * 0.4, can = rooms && !tiles.some((t) => t.shelf && !t.in); box(-44, y - 26, 88, 60, 7, INK); box(-44, y - 27.5, 88, 60, 7, "#fffaf0", INK, 1.2); txt(L.full, 0, y - 15, 9, "#d4246b", "center", 80); txt(can ? L.tip : L.tip2, 0, y - 4.5, 5.4, INK, "center", 80); if (can) { button("room", -21, y + 14, 39, 14, L.room, "#9ff0b8"); button("retry", 21, y + 14, 39, 14, L.retry, "#ffd23f"); } else button("retry", 0, y + 14, 50, 14, L.retry, "#ffd23f"); }
@@ -246,7 +247,7 @@ function drawTitle(t) {
   const p = 1 + Math.sin(t * 4) * 0.03, m = D.g ? D.g.n : D.level, more = D.level > 1; button("go", 0, b, 60 * p, 17 * p, m > 1 || D.g ? `${L.level} ${m}` : L.go); if (more) button("levels", 0, b + 18, 46, 11.5, L.levels, "#fff"); help(b + (more ? 30.5 : 16));
 }
 function draw(t) {
-  drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawPile(t); if (state === "play") { drawHud(); if (level < 3 && !sets && !held().length) help(wide() ? ty - TS * 1.1 : 25); } drawParts(); drawPops(); if (state === "play" && full) drawFull(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["🐾", `${L.sets}: ${sets}`]]);
+  drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawPile(t); if (state === "play") { drawHud(); if (level < 3 && !sets && !held().length) help(wide() ? ty - TS * 1.1 : 25); } drawParts(); drawPops(); if (state === "play" && full) drawFull(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["🐾", `${L.sets}: ${sets}`], ["⏱", clock(time)]], fastLine());
 }
 
 // ---------- input ----------
@@ -269,6 +270,8 @@ addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
 
 // ---------- loop ----------
 let last = performance.now(), first = true, firstDone;
+function fastLine() { return newFast ? `⭐ ${L.fastNew} ⭐` : `⏱ ${L.fast}: ${clock(D.fast[fastKey()] || 0)}`; }
+function setFast() { const k = fastKey(), f = D.fast[k]; newFast = !f || time < f; if (newFast) D.fast[k] = Math.max(1, Math.round(time)); }
 const firstFrame = new Promise((r) => { firstDone = r; });
 function frame(now) {
   requestAnimationFrame(frame);

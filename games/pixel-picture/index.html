@@ -108,6 +108,7 @@ function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life *
 let pops = [];                                                        // short messages that float up
 function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
 function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
 
 // ---------- shared game flow ----------
@@ -121,21 +122,21 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, rows2, note) {               // rows, rows2: [[icon, text], ...] (rows2 = optional second line)
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
   const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
-  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  const line = (r, yy) => r.forEach(([ic, s], i) => { const X = (i - (r.length - 1) / 2) * (w - 8) / r.length; txt(`${ic} ${s}`, X, yy, 6, INK, "center", (w - 12) / r.length); }); line(rows, y + (rows2 ? 59.5 : 62)); if (rows2) line(rows2, y + 68.5);
+  txt(note || (newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`), 0, y + (rows2 ? 78.5 : 75), 6.4, "#d4246b", "center", w - 10);
   ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Pixel", title2: "Picture", go: "PLAY", cont: "CONTINUE", list: "All pictures", how: ["Numbers tell how many squares|to fill in each row and column!", "Two numbers mean two groups|with a gap between them!"], fill: "Fill", mark: "Empty", hint: "Hint", its: "You made", oops: "Oops", done: "Lovely Picture!", lab: "Pictures solved", best: "Most pictures", newBest: "New picture in your gallery!", again: "Next picture", sz: ["Small", "Medium", "Big"] },
-  hi: { title: "पिक्सेल", title2: "चित्र", go: "खेलो", cont: "जारी रखो", list: "सारे चित्र", how: ["अंक बताते हैं कि हर लाइन में|कितने खाने भरने हैं!", "दो अंक मतलब दो टुकड़े,|बीच में खाली जगह!"], fill: "भरो", mark: "खाली", hint: "मदद", its: "तुमने बनाया", oops: "गलती", done: "सुंदर चित्र!", lab: "चित्र पूरे", best: "सबसे ज़्यादा चित्र", newBest: "गैलरी में नया चित्र!", again: "अगला चित्र", sz: ["छोटे", "मध्यम", "बड़े"] }
+  en: { title: "Pixel", title2: "Picture", go: "PLAY", cont: "CONTINUE", list: "All pictures", how: ["Numbers tell how many squares|to fill in each row and column!", "Two numbers mean two groups|with a gap between them!"], fill: "Fill", mark: "Empty", hint: "Hint", its: "You made", oops: "Oops", done: "Lovely Picture!", lab: "Pictures solved", best: "Most pictures", newBest: "New picture in your gallery!", fast: "Fastest", fastNew: "Fastest yet!", again: "Next picture", sz: ["Small", "Medium", "Big"] },
+  hi: { title: "पिक्सेल", title2: "चित्र", go: "खेलो", cont: "जारी रखो", list: "सारे चित्र", how: ["अंक बताते हैं कि हर लाइन में|कितने खाने भरने हैं!", "दो अंक मतलब दो टुकड़े,|बीच में खाली जगह!"], fill: "भरो", mark: "खाली", hint: "मदद", its: "तुमने बनाया", oops: "गलती", done: "सुंदर चित्र!", lab: "चित्र पूरे", best: "सबसे ज़्यादा चित्र", newBest: "गैलरी में नया चित्र!", fast: "सबसे तेज़", fastNew: "अब तक सबसे तेज़!", again: "अगला चित्र", sz: ["छोटे", "मध्यम", "बड़े"] }
 };
 let L = TXT.en;
 
@@ -159,19 +160,19 @@ const groups = (a) => { const o = []; let k = 0; for (const v of [...a, 0]) { if
 const name = (p) => (L === TXT.hi ? p.hi : p.en), setOf = (i) => Math.floor(i / 8);
 
 // ---------- game state ----------
-D.ok = {}; D.g = null;
-let cur = 0, P = ART[0], N = 5, M = [], rowC = [], colC = [], oops = 0, hints = 3, tool = 1, drag = null, kx = 0, ky = 0, useKeys = false, pop = [], shake = 0, page = 0, CS = 10, bx = 0, by = 0, lw = 0, th = 0, red = [];
+D.ok = {}; D.g = null; D.fast = {};   // fastest time (seconds) for each picture
+let cur = 0, P = ART[0], N = 5, M = [], rowC = [], colC = [], oops = 0, hints = 3, tool = 1, drag = null, kx = 0, ky = 0, useKeys = false, pop = [], shake = 0, page = 0, CS = 10, bx = 0, by = 0, lw = 0, th = 0, red = [], time = 0, fastNew = false;
 const solved = () => Object.keys(D.ok).length, want = (i) => P.c[i] !== ".", wide = () => VW > 150;
 const rowOf = (r) => Array.from({ length: N }, (_, i) => r * N + i), colOf = (c) => Array.from({ length: N }, (_, i) => i * N + c);
 function load(i, g) {
-  cur = i; P = ART[i]; N = P.n; M = g ? [...g.m].map(Number) : Array(N * N).fill(0); oops = g ? g.o : 0; hints = g ? g.h : 3; rowC = []; colC = []; for (let k = 0; k < N; k++) { rowC.push(groups(rowOf(k).map(want))); colC.push(groups(colOf(k).map(want))); }
+  cur = i; P = ART[i]; N = P.n; M = g ? [...g.m].map(Number) : Array(N * N).fill(0); oops = g ? g.o : 0; hints = g ? g.h : 3; time = g ? +g.t || 0 : 0; fastNew = false; rowC = []; colC = []; for (let k = 0; k < N; k++) { rowC.push(groups(rowOf(k).map(want))); colC.push(groups(colOf(k).map(want))); }
   tool = 1; drag = null; kx = ky = 0; pop = Array(N * N).fill(0); red = Array(N * N).fill(0); parts = []; pops = []; newBest = false; if (!g) for (let k = 0; k < N; k++) { tidy(rowOf(k)); tidy(colOf(k)); } fit(); go("play"); tune([392, 523, 659], 0.09);
 }
 function fit() {
   const a = Math.max(...rowC.map((c) => c.length), 2), b = Math.max(...colC.map((c) => c.length), 2), w = wide() ? Math.min(VW - 120, 170) : VW - 7, h = wide() ? VH - 30 : VH - 64; CS = Math.min(w / (N + a * 0.7 + 0.3), h / (N + b * 0.8 + 0.3), 17); lw = (a * 0.7 + 0.3) * CS; th = (b * 0.8 + 0.3) * CS; const tw = lw + N * CS, ht = th + N * CS; bx = -tw / 2 + lw - (wide() ? 22 : 0); by = (wide() ? 24 : 25) + th + Math.max(0, (h - ht) * 0.3);
 }
 const mid = (i) => [bx + (i % N + 0.5) * CS, by + (Math.floor(i / N) + 0.5) * CS];
-function keep() { D.g = { i: cur, m: M.join(""), o: oops, h: hints }; save(); }
+function keep() { D.g = { i: cur, m: M.join(""), o: oops, h: hints, t: Math.round(time) }; save(); }
 const full = (line) => line.every((i) => !want(i) || M[i] === 1);
 function tidy(line) { if (full(line)) for (const i of line) if (!M[i]) { M[i] = 2; pop[i] = 0.6; } }
 function paint(line) {                                                // fills (or crosses) the chosen squares, stopping at the first mistake
@@ -180,7 +181,7 @@ function paint(line) {                                                // fills (
   for (const i of line) { if (M[i]) continue; if (!want(i)) { M[i] = 2; pop[i] = 1; red[i] = 1; oops++; shake = 1; tone(250, 0.16, "sine", 0.12, 180); say(L.oops + "!", ...mid(i), 7, "#ffb3bd"); break; } put(i); tone(440 + n * 55, 0.08, "triangle", 0.13, 0, n * 0.04); n++; } keep(); check();
 }
 function put(i) { M[i] = 1; pop[i] = 1; const r = rowOf(Math.floor(i / N)), c = colOf(i % N); for (const q of [r, c]) if (full(q)) { tidy(q); tone(988, 0.12, "sine", 0.1, 0, 0.1); for (const j of q) if (M[j] === 1) burst(...mid(j), ["#ffe14d", "#fff"], 2, 14, 4); } }
-function check() { if (!M.every((v, i) => !want(i) || v === 1)) return; D.g = null; newBest = !D.ok[cur]; D.ok[cur] = Math.max(D.ok[cur] || 0, oops < 1 ? 3 : oops < 4 ? 2 : 1); D.best = solved(); save(); drag = null; go("win"); confetti(70); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); }
+function check() { if (!M.every((v, i) => !want(i) || v === 1)) return; D.g = null; newBest = !D.ok[cur]; D.ok[cur] = Math.max(D.ok[cur] || 0, oops < 1 ? 3 : oops < 4 ? 2 : 1); D.best = solved(); if (!D.fast || typeof D.fast !== "object") D.fast = {}; fastNew = !D.fast[cur] || time < D.fast[cur]; if (fastNew) D.fast[cur] = Math.max(1, Math.floor(time)); save(); drag = null; go("win"); confetti(70); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); }
 function hint() { const q = M.map((v, i) => i).filter((i) => want(i) && M[i] !== 1); if (hints < 1 || !q.length) { tone(200, 0.06, "sine", 0.07); return; } hints--; const i = any(q); put(i); burst(...mid(i), ["#8ff0ff", "#fff"], 14, 26, 6); tune([784, 988], 0.09); keep(); check(); }
 function nextOpen(from) { for (let k = 0; k < ART.length; k++) { const i = (from + k) % ART.length; if (!D.ok[i]) return i; } return from % ART.length; }
 
@@ -198,7 +199,8 @@ function key(k, on) {
   if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title" || state === "list") { if (ok) { press("go"); useKeys = true; } return; } if (state === "done") { if (ok && stT > 1) { press("again"); useKeys = true; } return; } if (state !== "play") return; useKeys = true;
   const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k; if (n === "ArrowLeft") kx = (kx + N - 1) % N; if (n === "ArrowRight") kx = (kx + 1) % N; if (n === "ArrowUp") ky = (ky + N - 1) % N; if (n === "ArrowDown") ky = (ky + 1) % N; if (ok) { const t = tool; if (k === " ") tool = 2; paint([ky * N + kx]); tool = t; }   // Enter fills, Space marks empty
 }
-function update(dt) { shake = Math.max(0, shake - dt * 3); for (let i = 0; i < pop.length; i++) { if (pop[i] > 0) pop[i] = Math.max(0, pop[i] - dt * 5); if (red[i] > 0) red[i] = Math.max(0, red[i] - dt * 0.8); } if (state === "win" && stT > 3.4) { go("done"); endRound(D.best); } }
+function update(dt) { if (state === "play") { time += dt; if (D.g && D.g.i === cur) D.g.t = Math.round(time); }   // the clock, kept in the saved puzzle too
+  shake = Math.max(0, shake - dt * 3); for (let i = 0; i < pop.length; i++) { if (pop[i] > 0) pop[i] = Math.max(0, pop[i] - dt * 5); if (red[i] > 0) red[i] = Math.max(0, red[i] - dt * 0.8); } if (state === "win" && stT > 3.4) { go("done"); endRound(D.best); } }
 
 // ---------- drawing ----------
 function drawBack(t) { sky([["#5a4fc4", "#9a5fd0", "#f08fb0"], ["#2f7fc0", "#4fb0c8", "#a8e6b8"], ["#e0607a", "#f09060", "#ffd080"]][state === "title" ? 0 : state === "list" ? page : setOf(cur)]); for (let i = 0; i < 22; i++) { const s = 4 + hash(i) * 8, y = VH + 12 - ((hash(i + 20) * 260 + t * (3 + hash(i + 5) * 4)) % (VH + 24)); box((hash(i + 40) - 0.5) * VW - s / 2, y - s / 2, s, s, s * 0.18, "rgba(255,255,255,.1)"); } }
@@ -220,7 +222,7 @@ function tools() {
 function help(s, y) { const p = s.split("|"); if (!wide()) p.forEach((q, i) => txt(q, 0, y + i * 7.2, 5.8, "#fff", "center", VW - 6, INK)); else txt(p.join(" "), 0, y, 6, "#fff", "center", VW - 6, INK); }
 function stars3(x, y, r, n) { for (let i = 0; i < 3; i++) star(x + (i - 1) * r * 2.2, y, r, i < n ? "#ffd83d" : "rgba(255,255,255,.5)", INK, r * 0.2); }
 function drawPlay(t) {
-  drawBoard(t); button("list", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); if (state === "play") { txt(`${cur + 1}/${ART.length}`, 0, 12, 10, "#ffe14d", "center", 40, INK); stars3(VW / 2 - 14, 12, 3.6, oops < 1 ? 3 : oops < 4 ? 2 : 1); tools(); if (!wide() && cur < 4) { const y = by + N * CS + 9; if (y + 14 < VH - 23) help(L.how[cur % 2], y); } else if (wide() && cur < 4 && by + N * CS + 10 < VH) help(L.how[cur % 2], VH - 7); }
+  drawBoard(t); button("list", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); if (state === "play") { const w = wide(); txt(`${cur + 1}/${ART.length}`, w ? -16 : -19, 12, 10, "#ffe14d", "center", w ? 30 : 20, INK); txt(`⏱ ${clock(time)}`, w ? 20 : 9.5, 12, 9, "#fff", "center", w ? 34 : 22, INK); stars3(VW / 2 - 14, 12, 3.6, oops < 1 ? 3 : oops < 4 ? 2 : 1); tools(); if (!wide() && cur < 4) { const y = by + N * CS + 9; if (y + 14 < VH - 23) help(L.how[cur % 2], y); } else if (wide() && cur < 4 && by + N * CS + 10 < VH) help(L.how[cur % 2], VH - 7); }
   else if (state === "win" && stT > 0.9) { const k = Math.min(1, (stT - 0.9) * 4); txt(`${L.its}:`, 0, 10, 7, "#fff", "center", 70, INK); txt(name(P), 0, 21, 12 * (k * (2 - k)), "#ffe14d", "center", wide() ? 160 : VW - 8, INK); }
 }
 function drawList(t) {
@@ -232,7 +234,7 @@ function drawTitle(t) {
   const y0 = q + (w ? 18 : hi ? 41 : 37), y1 = VH * (w ? 0.66 : 0.65), s = Math.min(y1 - y0, 76), k = (t + 2) % 6, f = (o) => (i, p) => k * 9 > (i % o.n + Math.floor(i / o.n)) * 10 / o.n; const a = ART[8], y = y0 + (y1 - y0 - s) / 2; art(a, -s / 2, y, s, f(a)); if (w) { art(ART[9], -s * 1.6, y + s * 0.08, s * 0.84, f(ART[9])); art(ART[17], s * 0.76, y + s * 0.08, s * 0.84, f(ART[17])); }
   const p = 1 + Math.sin(t * 4) * 0.03; button("go", 0, VH * 0.77, 62 * p, 17 * p, D.g ? L.cont : L.go, "#9ff0b8"); button("list", 0, VH * 0.885, 56, 12, `🖼️ ${solved()}/${ART.length}`, "#fff");
 }
-function draw(t) { if (M.length) fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "list") { drawList(t); return; } drawPlay(t); drawParts(); drawPops(); if (state === "done") { btns = []; finishPanel(D.best, L.lab, [["🖼️", name(P)], ["⭐", `${D.ok[cur]}/3`]]); } }
+function draw(t) { if (M.length) fit(); drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "list") { drawList(t); return; } drawPlay(t); drawParts(); drawPops(); if (state === "done") { btns = []; finishPanel(D.best, L.lab, [["🖼️", name(P)], ["⭐", `${D.ok[cur]}/3`]], [["⏱", clock(time)], ["🏆", `${L.fast}: ${clock(D.fast[cur] || time)}`]], newBest ? 0 : fastNew ? `⭐ ${L.fastNew} ⭐` : 0); } }
 
 // ---------- input ----------
 const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];

@@ -121,21 +121,21 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, more) {                      // rows: [[icon, text], ...], more: an extra line under the record
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
-  const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  const k = Math.min(1, stT * 4), w = 90, h = more ? 116 : 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
   rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
-  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 74, 6.4, "#d4246b", "center", w - 10); if (more) txt(more, 0, y + 83, 6, INK, "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + (more ? 100 : 92), 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Pipe", title2: "Connect", go: "PLAY", how: "Tap the pipes to turn them.|Bring water to every farm!", level: "Level", levels: "All levels", redo: "Restart", hint: "Hint", wet: "Splash!", done: "Happy Farm!", lab: "Level complete!", turns: "Turns", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 100 levels!" },
-  hi: { title: "पाइप", title2: "जोड़ो", go: "खेलो", how: "पाइप घुमाने के लिए टैप करो।|हर खेत तक पानी पहुँचाओ!", level: "लेवल", levels: "सारे लेवल", redo: "फिर से", hint: "मदद", wet: "छपाक!", done: "खुश खेत!", lab: "लेवल पूरा!", turns: "बार घुमाया", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 100 लेवल!" }
+  en: { title: "Pipe", title2: "Connect", go: "PLAY", how: "Tap the pipes to turn them.|Bring water to every farm!", level: "Level", levels: "All levels", redo: "Restart", hint: "Hint", wet: "Splash!", done: "Happy Farm!", lab: "Level complete!", turns: "Turns", best: "Highest level", newBest: "New highest level!", again: "Next level", all: "All 100 levels!", time: "Time", fast: "Fastest", newFast: "Fastest yet!" },
+  hi: { title: "पाइप", title2: "जोड़ो", go: "खेलो", how: "पाइप घुमाने के लिए टैप करो।|हर खेत तक पानी पहुँचाओ!", level: "लेवल", levels: "सारे लेवल", redo: "फिर से", hint: "मदद", wet: "छपाक!", done: "खुश खेत!", lab: "लेवल पूरा!", turns: "बार घुमाया", best: "सबसे ऊँचा लेवल", newBest: "नया सबसे ऊँचा लेवल!", again: "अगला लेवल", all: "सारे 100 लेवल!", time: "समय", fast: "सबसे तेज़", newFast: "अब तक सबसे तेज़!" }
 };
 let L = TXT.en;
 
@@ -162,16 +162,17 @@ function flow(s) {                                                    // which p
 }
 
 // ---------- game state ----------
-D.level = 1; D.g = null;
-let level = 1, G = null, F = null, spin = [], wet = [], grow = [], turns = 0, hints = 3, cur = 0, useKeys = false, page = 0, T = 10, bx = 0, by = 0, glow = -1, glowT = 0;
+D.level = 1; D.g = null; D.fast = {};                                // D.fast: fastest seconds per level
+let level = 1, G = null, F = null, spin = [], wet = [], grow = [], turns = 0, hints = 3, cur = 0, useKeys = false, page = 0, T = 10, bx = 0, by = 0, glow = -1, glowT = 0, time = 0, newFast = false;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const wide = () => VW > 150;
 function fit() { const w = wide() ? VW - 110 : VW - 7, h = wide() ? VH - 32 : VH - 62; T = Math.min(w / G.C, h / G.R, 24); bx = -T * G.C / 2 - (wide() ? 18 : 0); by = (wide() ? 25 : 26) + Math.max(0, h - T * G.R) * 0.35; }
 const mid = (i) => [bx + (i % G.C + 0.5) * T, by + (Math.floor(i / G.C) + 0.5) * T];
-function start(n, g) { level = clamp(n, 1, LEVELS); G = make(level); turns = 0; hints = 3; if (g && g.m.length === G.m.length) { G.m = g.m.slice(); turns = g.k; hints = g.h; } F = flow(G); spin = G.m.map(() => 0); wet = G.m.map(() => 0); grow = G.m.map(() => 0); cur = G.well; parts = []; pops = []; newBest = false; glow = -1; fit(); go("play"); tune([392, 523, 659], 0.09); }
-function keep() { D.g = { n: level, m: G.m, k: turns, h: hints }; save(); }
+function start(n, g) { level = clamp(n, 1, LEVELS); G = make(level); turns = 0; hints = 3; time = 0; newFast = false; if (g && g.m.length === G.m.length) { G.m = g.m.slice(); turns = g.k; hints = g.h; time = Math.max(0, +g.t || 0); } F = flow(G); spin = G.m.map(() => 0); wet = G.m.map(() => 0); grow = G.m.map(() => 0); cur = G.well; parts = []; pops = []; newBest = false; glow = -1; fit(); go("play"); tune([392, 523, 659], 0.09); }
+function keep() { D.g = { n: level, m: G.m, k: turns, h: hints, t: Math.round(time) }; save(); }
 function twist(i, k) {
   if (state !== "play" || G.kind[i] !== "p") { tone(210, 0.05, "sine", 0.06); return; } const was = F; G.m[i] = turn(G.m[i], k); spin[i] -= k; if (Math.abs(spin[i]) > 4) spin[i] = -k; turns++; if (glow === i) glow = -1; F = flow(G); tone(330, 0.06, "triangle", 0.14, 440); noise(0.05, 2400, 0.05); const more = F.d.filter((v) => v >= 0).length - was.d.filter((v) => v >= 0).length; if (more > 0) { noise(0.35, 900, 0.05, 0.08); tone(520, 0.2, "sine", 0.08, 820, 0.05); }
-  if (F.wetFarms === G.farms.length) { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; D.g = null; save(); go("win"); } else keep();
+  if (F.wetFarms === G.farms.length) { D.level = Math.max(D.level, Math.min(LEVELS, level + 1)); newBest = level > D.best; if (newBest) D.best = level; if (!D.fast || typeof D.fast !== "object") D.fast = {}; const f = +D.fast[level] || 0; newFast = !f || time < f; if (newFast) D.fast[level] = Math.max(1, Math.round(time)); D.g = null; save(); go("win"); } else keep();
 }
 function hint() {                                                     // turns one pipe of the planned route the right way
   const on = plan(), q = on.filter((i) => G.kind[i] === "p" && G.m[i] !== G.fix[i]); if (hints < 1 || !q.length) { tone(200, 0.06, "sine", 0.07); return; } hints--; const i = q[0]; let k = 1; while (turn(G.m[i], k) !== G.fix[i]) k++; const [x, y] = mid(i); glow = i; glowT = 1.6; burst(x, y, ["#8ff0ff", "#fff"], 16, 28, 6); tune([784, 988], 0.09); twist(i, k); glow = i;
@@ -180,7 +181,7 @@ function plan() { const s = { ...G, m: G.fix }, f = flow(s), on = new Set(); con
 
 // ---------- input ----------
 function press(id) {
-  if (id === "levels") { page = Math.floor((D.level - 1) / 25); go("levels"); } else if (id === "home") go("title"); else if (id === "prev") page = Math.max(0, page - 1); else if (id === "next") page = Math.min(3, page + 1); else if (id[0] === "#") start(+id.slice(1)); else if (id === "redo") { if (state === "play") { start(level); keep(); } } else if (id === "hint") { if (state === "play") hint(); } else if (id === "again") { if (level < LEVELS) start(level + 1); else press("levels"); } else if (D.g) start(D.g.n, D.g); else start(D.level);
+  if (id === "levels") { if (state === "play") keep(); page = Math.floor((D.level - 1) / 25); go("levels"); } else if (id === "home") go("title"); else if (id === "prev") page = Math.max(0, page - 1); else if (id === "next") page = Math.min(3, page + 1); else if (id[0] === "#") start(+id.slice(1)); else if (id === "redo") { if (state === "play") { start(level); keep(); } } else if (id === "hint") { if (state === "play") hint(); } else if (id === "again") { if (level < LEVELS) start(level + 1); else press("levels"); } else if (D.g) start(D.g.n, D.g); else start(D.level);
 }
 function down(x, y, e) { useKeys = false; if (state !== "play") return; const c = Math.floor((x - bx) / T), r = Math.floor((y - by) / T); if (c >= 0 && r >= 0 && c < G.C && r < G.R) { cur = r * G.C + c; twist(cur, e.button === 2 ? 3 : 1); } }
 function move() {} function up() {}
@@ -189,7 +190,7 @@ function key(k, on) {
   const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k; let x = cur % G.C, y = Math.floor(cur / G.C); if (n === "ArrowLeft") x = (x + G.C - 1) % G.C; if (n === "ArrowRight") x = (x + 1) % G.C; if (n === "ArrowUp") y = (y + G.R - 1) % G.R; if (n === "ArrowDown") y = (y + 1) % G.R; cur = y * G.C + x; if (ok) twist(cur, 1);
 }
 function update(dt) {
-  if (!G || state === "title" || state === "levels") return; fit(); glowT -= dt; if (glowT < 0) glow = -1;
+  if (!G || state === "title" || state === "levels") return; fit(); glowT -= dt; if (glowT < 0) glow = -1; if (state === "play") time += dt;
   for (let i = 0; i < G.m.length; i++) { spin[i] *= Math.pow(0.0000005, dt); if (Math.abs(spin[i]) < 0.01) spin[i] = 0; const d = F.d[i]; if (d < 0) wet[i] = Math.max(0, wet[i] - dt * 5); else { const ready = d === 0 || Math.max(...[0, 1, 2, 3].map((k) => { const x = i % G.C + DX[k], y = Math.floor(i / G.C) + DY[k], j = y * G.C + x; return x >= 0 && y >= 0 && x < G.C && y < G.R && F.d[j] === d - 1 && G.m[i] >> k & 1 && G.m[j] >> ((k + 2) & 3) & 1 ? wet[j] : 0; })) > 0.85; if (ready) wet[i] = Math.min(1, wet[i] + dt * 9); }
     if (G.kind[i] === "f") { const was = grow[i]; grow[i] = clamp(grow[i] + (wet[i] > 0.9 ? dt * 2.2 : -dt * 3), 0, 1); if (was === 0 && grow[i] > 0) { const [x, y] = mid(i); burst(x, y, ["#7fd8ff", "#fff", "#8be36b"], 18, 30, 12); say(L.wet, x, y - T * 0.5, 8, "#aef0ff"); tune([659, 880, 1175], 0.07, 0.2); } } }
   if (state === "win") { if (stT - dt < 0.9 && stT >= 0.9) { confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } if (stT > 2.6) { go("done"); endRound(level); } }
@@ -219,7 +220,7 @@ function drawGrid(t) {
   if (state === "play" && !paused) for (let i = 0; i < G.m.length; i++) if (wet[i] > 0.9 && !spin[i] && Math.random() < 0.06) for (let k = 0; k < 4; k++) if (G.m[i] >> k & 1) { const x = i % G.C + DX[k], y = Math.floor(i / G.C) + DY[k], j = y * G.C + x; if (x < 0 || y < 0 || x >= G.C || y >= G.R || !(G.m[j] >> ((k + 2) & 3) & 1)) { const [mx, my] = mid(i); parts.push({ x: mx + DX[k] * T * 0.5, y: my + DY[k] * T * 0.5, vx: DX[k] * 9 + rnd(-4, 4), vy: DY[k] * 9 - 5, life: 0.5, r: T * 0.05, col: "#4fb4ff" }); } }
 }
 function drawHud() {
-  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); txt(`👆 ${turns}`, VW / 2 - 4, 12, 7, "#fff", "right", 22, INK); const w = wide(), x = Math.min(VW / 2 - 24, bx + T * G.C + 30), b = VH - 13;
+  button("levels", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 50, INK); txt(`👆 ${turns}`, VW / 2 - 4, 8, 6.6, "#fff", "right", 22, INK); txt(`⏱ ${clock(time)}`, VW / 2 - 4, 17, 6.6, "#fff", "right", 22, INK); const w = wide(), x = Math.min(VW / 2 - 24, bx + T * G.C + 30), b = VH - 13;
   if (w) button("redo", x, VH * 0.42, 44, 15, `⟳ ${L.redo}`, "#fff"); else button("redo", -23, b, 43, 14.5, `⟳ ${L.redo}`, "#fff"); ctx.globalAlpha = hints ? 1 : 0.5; if (w) button("hint", x, VH * 0.42 + 21, 44, 15, `💡 ${L.hint} ${hints}`, "#9ff0ff"); else button("hint", 23, b, 43, 14.5, `💡 ${L.hint} ${hints}`, "#9ff0ff"); ctx.globalAlpha = 1;
 }
 function drawLevels() {
@@ -234,7 +235,7 @@ function drawTitle(t) {
   const p = 1 + Math.sin(t * 4) * 0.03, n = D.g ? D.g.n : D.level, more = D.level > 1; button("go", 0, b, 60 * p, 17 * p, n > 1 || D.g ? `${L.level} ${n}` : L.go); if (more) button("levels", 0, b + 18, 46, 11.5, L.levels, "#fff"); help(b + (more ? 30.5 : 16));
 }
 function draw(t) {
-  drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawGrid(t); if (state === "play") { drawHud(); if (level < 3 && !turns) help(wide() ? VH - 4.5 : Math.min(VH - 33, by + T * G.R + 12)); } else txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); drawParts(); drawPops(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.turns}: ${turns}`]]);
+  drawBack(t); if (state === "title") { drawTitle(t); return; } if (state === "levels") { drawLevels(); return; } drawGrid(t); if (state === "play") { drawHud(); if (level < 3 && !turns) help(wide() ? VH - 4.5 : Math.min(VH - 33, by + T * G.R + 12)); } else txt(`${L.level} ${level}`, 0, 12, 12, "#ffe14d", "center", 56, INK); drawParts(); drawPops(); if (state === "done") finishPanel(level, level === LEVELS ? L.all : L.lab, [["👆", `${L.turns}: ${turns}`], ["⏱", clock(time)]], newFast ? `⭐ ${L.newFast} ⭐` : `⏱ ${L.fast}: ${clock(D.fast[level] || time)}`);
 }
 
 // ---------- input ----------
@@ -278,7 +279,7 @@ function frame(now) {
 // ---------- boot ----------
 (async () => {
   resize(); addEventListener("resize", resize);
-  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  const pause = () => { if (!paused) { paused = true; if (state === "play" && G) keep(); else save(); } }, resume = () => { paused = false; };
   if (SDK) {
     try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
     try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}

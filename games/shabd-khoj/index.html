@@ -108,6 +108,7 @@ function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life *
 let pops = [];                                                        // short messages that float up
 function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
 function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
 
 // ---------- shared game flow ----------
@@ -121,21 +122,21 @@ async function endRound(score) {                                      // save, s
     if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
   }
 }
-function finishPanel(value, label, rows) {                            // rows: [[icon, text], ...]
+function finishPanel(value, label, rows, rows2, note) {               // rows, rows2: [[icon, text], ...] (rows2 = optional second line)
   ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
   const k = Math.min(1, stT * 4), w = 90, h = 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
   box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
   txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
   txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
-  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
-  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75, 6.4, "#d4246b", "center", w - 10);
+  const line = (r, yy) => r.forEach(([ic, s], i) => { const X = (i - (r.length - 1) / 2) * (w - 8) / r.length; txt(`${ic} ${s}`, X, yy, 6, INK, "center", (w - 12) / r.length); }); line(rows, y + (rows2 ? 59.5 : 62)); if (rows2) line(rows2, y + 68.5);
+  txt(note || (newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`), 0, y + (rows2 ? 78.5 : 75), 6.4, "#d4246b", "center", w - 10);
   ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92, 58, 15, L.again); ctx.globalAlpha = 1;
 }
 
 // ---------- text ----------
 const TXT = {
-  en: { title: "Word", title2: "Search", go: "PLAY", cont: "CONTINUE", how: "Slide your finger|over the hidden words!", th: ["Fruits", "Animals", "Festivals"], sz: ["Easy", "Medium", "Hard"], hint: "Hint", nice: ["Nice!", "Super!", "Great find!", "Wow!"], done: "All Found!", lab: "words in this puzzle", hints: "Hints", puz: "Puzzles", best: "Words found so far", newBest: "", again: "Next puzzle" },
-  hi: { title: "शब्द", title2: "खोज", go: "खेलो", cont: "जारी रखो", how: "छिपे शब्दों पर|उँगली फिराओ!", th: ["फल", "जानवर", "त्योहार"], sz: ["आसान", "मध्यम", "कठिन"], hint: "मदद", nice: ["बढ़िया!", "शाबाश!", "वाह!", "मिल गया!"], done: "सब मिल गए!", lab: "शब्द इस पहेली में", hints: "मदद", puz: "पहेलियाँ", best: "अब तक मिले शब्द", newBest: "", again: "अगली पहेली" }
+  en: { title: "Word", title2: "Search", go: "PLAY", cont: "CONTINUE", how: "Slide your finger|over the hidden words!", th: ["Fruits", "Animals", "Festivals"], sz: ["Easy", "Medium", "Hard"], hint: "Hint", nice: ["Nice!", "Super!", "Great find!", "Wow!"], done: "All Found!", lab: "words in this puzzle", hints: "Hints", puz: "Puzzles", best: "Words found so far", newBest: "Fastest yet!", fast: "Fastest", again: "Next puzzle" },
+  hi: { title: "शब्द", title2: "खोज", go: "खेलो", cont: "जारी रखो", how: "छिपे शब्दों पर|उँगली फिराओ!", th: ["फल", "जानवर", "त्योहार"], sz: ["आसान", "मध्यम", "कठिन"], hint: "मदद", nice: ["बढ़िया!", "शाबाश!", "वाह!", "मिल गया!"], done: "सब मिल गए!", lab: "शब्द इस पहेली में", hints: "मदद", puz: "पहेलियाँ", best: "अब तक मिले शब्द", newBest: "अब तक सबसे तेज़!", fast: "सबसे तेज़", again: "अगली पहेली" }
 };
 let L = TXT.en;
 
@@ -164,12 +165,12 @@ function make(theme, size, lang) {
 }
 
 // ---------- game state ----------
-D.th = 0; D.sz = 0; D.wl = -1; D.puz = 0; D.g = null;
+D.th = 0; D.sz = 0; D.wl = -1; D.puz = 0; D.g = null; D.fast = [0, 0, 0];   // fastest time (seconds) for each grid size
 let P = null, N = 6, sel = null, pend = -1, cur = 0, useKeys = false, flash = null, shake = 0, pulse = [], bx = 0, by = 0, CS = 10, dragId = null;
 const HUES = ["#ff9db0", "#ffd84d", "#8fe6b0", "#93c5ff", "#ffb580", "#d3acff", "#85e6e6", "#f7a6e0", "#c9e36b"];
 const wide = () => VW > 150, wl = () => (D.wl < 0 ? (L === TXT.hi ? 1 : 0) : D.wl);
 function fit() { const s = wide() ? Math.min(VH - 34, VW * 0.56) : Math.min(94, VH - 82); CS = s / N; bx = wide() ? -Math.min(VW / 2 - 8, s * 0.5 + 42) : -s / 2; by = wide() ? 26 : 25; }
-function open(g) { P = g; N = SIZE[P.s][0]; fit(); sel = null; pend = -1; flash = null; cur = 0; parts = []; pops = []; pulse = P.p.map(() => 0); newBest = false; go("play"); tune([392, 523, 659], 0.09); }
+function open(g) { P = g; P.tm = +P.tm || 0; N = SIZE[P.s][0]; fit(); sel = null; pend = -1; flash = null; cur = 0; parts = []; pops = []; pulse = P.p.map(() => 0); newBest = false; go("play"); tune([392, 523, 659], 0.09); }
 function start() { D.g = make(D.th, D.sz, wl()); open(D.g); save(); }
 const mid = (i) => [bx + (i % N + 0.5) * CS, by + (Math.floor(i / N) + 0.5) * CS];
 const cellAt = (x, y, m) => { const c = Math.floor((x - bx) / CS), r = Math.floor((y - by) / CS); return m || (c >= 0 && r >= 0 && c < N && r < N) ? clamp(r, 0, N - 1) * N + clamp(c, 0, N - 1) : -1; };
@@ -181,7 +182,7 @@ function tryLine(c) {
   const k = c.join(), r = c.slice().reverse().join(), i = P.p.findIndex((p, j) => !P.f.includes(j) && (p.c.join() === k || p.c.join() === r));
   if (i < 0) { if (c.length > 1) { shake = 1; flash = null; tone(240, 0.12, "sine", 0.1, 190); } return false; }
   P.f.push(i); pulse[i] = 1; flash = null; D.best++; for (const q of c) burst(...mid(q), [HUES[i], "#fff", "#ffd23f"], 5, 24, 6); const [x, y] = mid(c[c.length >> 1]); say(any(L.nice), x, y - 6, 9, "#ffe14d"); tune([523, 659, 784, 1047].map((f) => f * (1 + P.f.length * 0.03)), 0.07, 0.2);
-  if (P.f.length === P.p.length) { D.puz++; D.g = null; go("win"); confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } save(); return true;
+  if (P.f.length === P.p.length) { D.puz++; D.g = null; if (!Array.isArray(D.fast)) D.fast = [0, 0, 0]; newBest = !D.fast[P.s] || P.tm < D.fast[P.s]; if (newBest) D.fast[P.s] = Math.max(1, Math.floor(P.tm)); go("win"); confetti(60); tune([523, 659, 784, 659, 784, 1047], 0.12, 0.26); } save(); return true;
 }
 function hint() { const i = P.p.findIndex((p, j) => !P.f.includes(j)); if (P.h < 1 || i < 0) { tone(200, 0.06, "sine", 0.07); return; } P.h--; flash = { i, t: 4 }; tune([784, 988], 0.09); save(); }
 
@@ -202,7 +203,8 @@ function key(k, on) {
   if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title") { if (ok) { if (D.g) open(D.g); else start(); useKeys = true; } return; } if (state === "done") { if (ok && stT > 1) { start(); useKeys = true; } return; } if (state !== "play") return; useKeys = true;
   const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k; let x = cur % N, y = Math.floor(cur / N); if (n === "ArrowLeft") x = (x + N - 1) % N; if (n === "ArrowRight") x = (x + 1) % N; if (n === "ArrowUp") y = (y + N - 1) % N; if (n === "ArrowDown") y = (y + 1) % N; cur = y * N + x; if (ok) { tone(520, 0.05, "sine", 0.09); tapCell(cur); }
 }
-function update(dt) { if (P) fit(); shake = Math.max(0, shake - dt * 3); pulse = pulse.map((v) => Math.max(0, v - dt * 1.6)); if (flash && (flash.t -= dt) < 0) flash = null; if (state === "win" && stT > 1.5) { go("done"); endRound(D.best); } }
+function update(dt) { if (P) fit(); if (state === "play" && P) P.tm += dt;   // the puzzle clock (P is also D.g, so it is saved with the puzzle)
+  shake = Math.max(0, shake - dt * 3); pulse = pulse.map((v) => Math.max(0, v - dt * 1.6)); if (flash && (flash.t -= dt) < 0) flash = null; if (state === "win" && stT > 1.5) { go("done"); endRound(D.best); } }
 
 // ---------- drawing ----------
 const BACK = [["#ff9a5c", "#ff6f7d", "#b04f9a"], ["#5fd08a", "#2f9f93", "#1f5f8f"], ["#7a4fd0", "#c04fa8", "#ff9a6a"]];
@@ -217,9 +219,9 @@ function drawBoard(t) {
 }
 function chip(i, x, y, w, h) { const f = P.f.includes(i), k = 1 + pulse[i] * 0.12; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); box(-w / 2, -h / 2, w, h, h * 0.4, f ? HUES[i] : "rgba(255,255,255,.94)", INK, 0.9); txt((f ? "✓ " : "") + P.p[i].w, 0, h * 0.04, h * 0.56, f ? "rgba(29,26,74,.62)" : INK, "center", w - 4); ctx.restore(); }
 function drawPlay(t) {
-  drawBoard(t); const n = P.p.length, s = N * CS; button("home", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.th[P.t]} ${P.f.length}/${n}`, wide() ? bx + s / 2 : -2, 12, 10, "#ffe14d", "center", 46, INK);
-  const lab = `💡 ${P.h}`, off = P.h < 1; if (wide()) { const x0 = bx + s + 8, w = Math.min(70, VW / 2 - x0 - 5), x = x0 + w / 2, g = Math.min(14, (VH - 62) / n); for (let i = 0; i < n; i++) chip(i, x, by + 4 + g * i, w, g - 2.6); ctx.globalAlpha = off ? 0.5 : 1; button("hint", x, VH - 17, Math.min(w, 46), 14, `💡 ${L.hint} ${P.h}`, "#9ff0ff"); }
-  else { const y0 = by + s + 13.5, gx = (VW - 6) / 3, g = clamp((VH - y0 + 2) / 3.4, 10, 17); for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), m = Math.min(3, n - r * 3); chip(i, (i % 3 - (m - 1) / 2) * gx, y0 + r * g, gx - 2, Math.min(13.5, g - 1.6)); } ctx.globalAlpha = off ? 0.5 : 1; button("hint", VW / 2 - 14, 12, 23, 12, lab, "#9ff0ff"); } ctx.globalAlpha = 1;
+  drawBoard(t); const n = P.p.length, s = N * CS; button("home", -VW / 2 + 11, 12, 15, 12, "☰", "#fff"); txt(`${L.th[P.t]} ${P.f.length}/${n}`, wide() ? bx + s / 2 : -13, 12, 10, "#ffe14d", "center", wide() ? 46 : 34, INK);
+  const lab = `💡 ${P.h}`, off = P.h < 1; if (wide()) { const x0 = bx + s + 8, w = Math.min(70, VW / 2 - x0 - 5), x = x0 + w / 2, g = Math.min(14, (VH - 62) / n); txt(`⏱ ${clock(P.tm)}`, x, 12, 10, "#fff", "center", w, INK); for (let i = 0; i < n; i++) chip(i, x, by + 4 + g * i, w, g - 2.6); ctx.globalAlpha = off ? 0.5 : 1; button("hint", x, VH - 17, Math.min(w, 46), 14, `💡 ${L.hint} ${P.h}`, "#9ff0ff"); }
+  else { const y0 = by + s + 13.5, gx = (VW - 6) / 3, g = clamp((VH - y0 + 2) / 3.4, 10, 17); for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), m = Math.min(3, n - r * 3); chip(i, (i % 3 - (m - 1) / 2) * gx, y0 + r * g, gx - 2, Math.min(13.5, g - 1.6)); } ctx.globalAlpha = off ? 0.5 : 1; button("hint", VW / 2 - 13, 12, 20, 12, lab, "#9ff0ff"); ctx.globalAlpha = 1; txt(clock(P.tm), VW / 2 - 25, 12, 9, "#fff", "right", 20, INK); } ctx.globalAlpha = 1;
   if (!wide() && !P.f.length && D.puz < 2) { const y = by + s + 11 + Math.ceil(n / 3) * 17 + 4; if (y + 12 < VH) help(y); }
 }
 function help(y) { const p = L.how.split("|"); if (!wide()) p.forEach((q, i) => txt(q, 0, y + i * 7.4, 6, "#fff", "center", VW - 6, INK)); else txt(p.join(" "), 0, y, 6, "#fff", "center", VW - 6, INK); }
@@ -233,7 +235,7 @@ function drawTitle(t) {
   else { row("t", L.th, D.th, 0, VH * 0.505, 30.5, 11.5); row("s", L.sz, D.sz, 0, VH * 0.588, 30.5, 11.5); row("l", W3, wl(), 0, VH * 0.671, 38, 11.5); button("go", 0, VH * 0.785, 60 * p, 17 * p, L.go, "#9ff0b8"); if (D.g) button("cont", 0, VH * 0.885, 52, 12, L.cont, "#fff"); else help(VH * 0.88); }
 }
 function draw(t) {
-  if (P) fit(); drawBack(t, state === "title" ? D.th : P.t); if (state === "title") { drawTitle(t); return; } drawPlay(t); drawParts(); drawPops(); if (state === "done") { btns = []; finishPanel(P.p.length, L.lab, [["🧩", `${L.puz}: ${D.puz}`], ["💡", `${L.hints}: ${3 - P.h}`]]); }
+  if (P) fit(); drawBack(t, state === "title" ? D.th : P.t); if (state === "title") { drawTitle(t); return; } drawPlay(t); drawParts(); drawPops(); if (state === "done") { btns = []; finishPanel(P.p.length, L.lab, [["⏱", clock(P.tm)], ["🏆", `${L.fast}: ${clock(D.fast[P.s] || P.tm)}`]], [["🧩", `${L.puz}: ${D.puz}`], ["💡", `${L.hints}: ${3 - P.h}`]]); }
 }
 
 // ---------- input ----------
