@@ -1,4 +1,4 @@
-# Game backlog – 90 new games for AnAlaska Play
+# Game backlog – 96 new games for AnAlaska Play
 
 Every game follows CLAUDE.md (single self-contained file, Playables SDK hooks,
 English + Hindi, kid-safe, positive endings, tested with Playwright).
@@ -24,7 +24,7 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 11 | bubble-shooter | Bubble Shooter | बबल शूटर | Aim and shoot coloured bubbles; match 3+ to pop them, clear the board. 40 levels. Score = points. | DONE |
 | 12 | fruit-target | Fruit Target | फल निशाना | A spinning wooden wheel; tap to throw darts into it without hitting other darts; hit apples for bonus. Score = stages. | DONE |
 
-## Puzzle (14)
+## Puzzle (19)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
@@ -42,6 +42,11 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 24 | tangram | Tangram | टैंग्राम | Drag and rotate 7 shapes to fill a silhouette (animals, boats, people). Score = puzzles done. | DONE |
 | 25 | tile-match-zoo | Tile Match Zoo | टाइल मैच ज़ू | Tap animal tiles from a stacked pile into a 7-slot tray; 3 same vanish. Score = level. | DONE |
 | 26 | spot-difference | Spot the Difference | अंतर ढूँढो | Two canvas-drawn scenes; tap 5 differences before time runs out. Score = scenes cleared. | DONE |
+| 91 | bolt-sort | Bolt Sort | बोल्ट सॉर्ट | Tap a bolt to lift its top nuts, tap another to drop them; sort until every bolt holds one colour. Generated levels, undo, extra bolt. Score = level. | DONE |
+| 92 | arrow-out | Arrow Out | तीर निकालो | Tap arrow tiles to slide them off the board in the direction they point; a blocked arrow bumps back. Clear the board. Score = level. | DONE |
+| 93 | matchstick-maths | Matchstick Maths | माचिस गणित | A wrong sum made of matchsticks; drag one stick to a new place to make it true. Hint button. Score = puzzles solved. | DONE |
+| 94 | diya-switch | Diya Switch | दीया स्विच | Tap a diya to flip it and its neighbours; light every diya on the board. 3×3 to 6×6, best-moves stars. Score = level. | DONE |
+| 95 | godown-push | Godown Push | गोदाम धक्का | Walk a helper around a storeroom and push rice sacks onto the marked spots; swipe or arrow keys, undo, restart. Score = level. | DONE |
 
 ## Board & Classic (12)
 
@@ -120,7 +125,7 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 77 | dress-up-wedding | Wedding Dress Up | शादी श्रृंगार | Choose outfits, jewellery and colours for a bride or groom look. Score = stars. | DONE |
 | 78 | cake-maker | Cake Maker | केक बनाओ | Mix, bake, layer and decorate cakes to match orders. Score = stars. | DONE |
 
-## Festival (8)
+## Festival (9)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
@@ -132,6 +137,7 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 84 | rakhi-maker | Rakhi Maker | राखी बनाओ | Design a rakhi with threads, beads and charms. Score = designs. | DONE |
 | 85 | christmas-gifts | Christmas Gift Drop | क्रिसमस गिफ़्ट | Fly a sleigh and drop gifts into chimneys. Score = gifts delivered. | DONE |
 | 86 | eid-lanterns | Eid Lanterns | ईद लालटेन | Match glowing lanterns by colour and pattern on a moonlit street. Score = level. | DONE |
+| 96 | decorate-the-tree | Decorate the Tree | पेड़ सजाओ | Drag ornaments, bells, candy canes and twinkling lights onto a tree; the star on top finishes it. Save picture. Score = decorations. | DONE |
 
 ## Devotional (4) – calm, respectful, no failure screens
 

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Decorate the Tree</title>
+<meta name="description" content="Hang ornaments, bells, candy canes and twinkling lights, then top the tree with a star. Free to play on AnAlaska Play.">
+<meta name="claude:search" content="Decorate the Tree is a calm Christmas activity for children and families. Drag ornaments in six colours, candy canes, bells, gingerbread figures and twinkling string lights onto a Christmas tree in a cosy room, then put the star on top to finish. Tap a decoration to take it off. There is no timer and no way to lose; a soft music-box tune plays, your last tree is saved for next time, and you can save a picture of it. English and Hindi text.">
+<!-- When approved for YouTube Playables, place the official SDK <script> tag here, BEFORE the game script. -->
+<style>
+  html,body{margin:0;height:100%;background:#7a3b2e;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const KEY = "decoratetree", INK = "#1d1a4a";
+// ---------- SDK bridge (works with or without YouTube Playables) ----------
+const SDK = (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) ? ytgame : null;
+const store = {
+  async load() {
+    try { if (SDK) return JSON.parse((await SDK.game.loadData()) || "{}"); } catch (e) {}
+    try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; }
+  },
+  async save(o) {
+    const s = JSON.stringify(o);
+    try { if (SDK) { await SDK.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }
+};
+
+// ---------- canvas ---------- (everything is drawn in units: the screen is VW x VH units, x = 0 is the middle)
+const cv = document.getElementById("c"); let ctx = cv.getContext("2d");
+let W = 1, H = 1, DPR = 1, U = 1, VW = 100, VH = 161;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.max(0.01, Math.min(W, H * 0.62) / 100); VW = W / U; VH = H / U;
+}
+
+// ---------- audio (synthesised) ----------
+let AC = null, audioOn = true, noiseBuf = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === "suspended") AC.resume().catch(() => {});
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, freq, vol, attack, q) {
+  if (!audioOn || paused) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const b = noiseBuf.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + d + 0.02);
+}
+const tune = (list, gap, d, vol) => list.forEach((f, i) => tone(f, d || 0.25, "triangle", vol || 0.14, 0, i * gap));
+
+// ---------- drawing helpers ----------
+const any = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hash = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // same "random" number every time
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const p = hex(a), q = hex(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function circ(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+function oval(x, y, a, b, fill, rot) { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, a), Math.max(0, b), rot || 0, 0, 7); ctx.fill(); }
+function poly(pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); } }
+function path(pts, col, lw) { ctx.beginPath(); pts.forEach((p) => ctx.lineTo(p[0], p[1])); ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arc(x, y, r, a, b, col, lw) { ctx.beginPath(); ctx.arc(x, y, r, a, b); ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function sky(stops) { const g = ctx.createLinearGradient(0, 0, 0, VH); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2); }
+function cloud(x, y, s, col) { circ(x - 7 * s, y, 4.5 * s, col); circ(x, y - 2.5 * s, 6.5 * s, col); circ(x + 7 * s, y, 5 * s, col); rr(x - 11 * s, y - 0.5 * s, 22.5 * s, 5.2 * s, 2.6 * s); ctx.fill(); }
+function star(x, y, r, fill, stroke, lw) { const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } poly(p, fill, stroke, lw); }
+function heart(x, y, s, fill) { ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * 0.2, x - s * 0.8, y - s * 1.3, x, y - s * 0.4); ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.7, y - s * 0.2, x, y + s); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = s * 0.28; ctx.strokeStyle = INK; ctx.stroke(); }
+const FONT = '"Baloo 2","Nirmala UI","Mangal",system-ui,sans-serif';
+function txt(s, x, y, size, col, align, maxW, stroke) {              // shrinks to fit maxW; stroke = dark outline
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (maxW) { const w = ctx.measureText(s).width; if (w > maxW) { size *= maxW / w; ctx.font = `800 ${size}px ${FONT}`; } }
+  ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+  if (stroke) { ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+let btns = [];
+function button(id, x, y, w, h, label, col) {
+  box(x - w / 2, y - h / 2 + 1.4, w, h, h * 0.4, INK); box(x - w / 2, y - h / 2, w, h, h * 0.4, col || "#ffd23f", INK, 1.1);
+  txt(label, x, y + h * 0.03, h * 0.5, INK, "center", w - 6); btns.push({ id, x, y, w, h });
+}
+let parts = [];
+function burst(x, y, cols, n, sp, up) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (0.4 + Math.random() * 0.6) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (up || 0), life: 1, r: rnd(0.8, 1.5), col: cols[i % cols.length] }); }
+}
+function confetti(n) { for (let i = 0; i < n; i++) parts.push({ x: rnd(-VW / 2, VW / 2), y: rnd(-30, 0), vx: rnd(-8, 8), vy: rnd(15, 45), life: 2.4, r: 1.3, sq: 1, col: any(PARTY) }); }
+function drawParts() { for (const p of parts) { ctx.globalAlpha = clamp(p.life * 1.4, 0, 1); if (p.sq) { ctx.fillStyle = p.col; const k = Math.abs(Math.sin(p.life * 7 + p.x)); ctx.fillRect(p.x - p.r, p.y - p.r * k, p.r * 2, p.r * 2 * k); } else circ(p.x, p.y, p.r, p.col); } ctx.globalAlpha = 1; }
+let pops = [];                                                        // short messages that float up
+function say(s, x, y, size, col) { pops = pops.filter((p) => Math.abs(p.y - p.t * 9 - y) > 9); pops.push({ s, x, y, size, col, t: 0 }); if (pops.length > 5) pops.shift(); }
+function drawPops() { for (const p of pops) { const k = Math.min(1, p.t * 7), b = k < 1 ? k * (2.1 - k * 1.1) : 1; ctx.globalAlpha = clamp((1.3 - p.t) * 3, 0, 1); const m = Math.max(20, VW - 6); ctx.font = `800 ${p.size}px ${FONT}`; const hw = Math.min(m, ctx.measureText(p.s).width) / 2 + 2; txt(p.s, clamp(p.x, -VW / 2 + hw, VW / 2 - hw), p.y - p.t * 9, p.size * b, p.col, "center", m, INK); } ctx.globalAlpha = 1; }
+const PARTY = ["#ff4f7b", "#ffd23f", "#2fbf83", "#4c9bff", "#ff8a3d", "#b06bff"];
+
+// ---------- shared game flow ----------
+let state = "title", stT = 0, paused = false, loaded = false, rounds = 0, newBest = false, D = { best: 0 };
+function go(s) { state = s; stT = 0; }
+function save() { if (loaded) store.save(D); }
+async function endRound(score) {                                      // save, send the score, and an ad at most after every 3rd round
+  rounds++; save();
+  if (SDK) {
+    try { SDK.engagement.sendScore({ value: Math.round(score) }); } catch (e) {}
+    if (rounds % 3 === 0) { try { await SDK.ads.requestInterstitialAd(); } catch (e) {} }
+  }
+}
+function finishPanel(value, label, rows, note) {                      // rows: [[icon, text], ...]; note: an extra line under them
+  ctx.fillStyle = "rgba(20,16,60,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH);
+  const k = Math.min(1, stT * 4), w = 90, h = note ? 116 : 108, y = (VH - h) / 2 + (1 - k) * (1 - k) * 40;
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2);
+  txt(L.done, 0, y + 13, 11, "#d4246b", "center", w - 10);
+  txt(String(value), 0, y + 35, 25, INK, "center", w * 0.6); txt(label, 0, y + 50, 6.5, INK, "center", w - 10);
+  rows.forEach(([ic, s], i) => { const X = (i - (rows.length - 1) / 2) * (w - 8) / rows.length; txt(`${ic} ${s}`, X, y + 62, 6, INK, "center", (w - 12) / rows.length); });
+  const n = note ? 8 : 0; if (note) txt(note, 0, y + 72, 6, "#2a7a52", "center", w - 10);
+  txt(newBest ? `⭐ ${L.newBest} ⭐` : `${L.best}: ${D.best}`, 0, y + 75 + n, 6.4, "#d4246b", "center", w - 10);
+  ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6); button("again", 0, y + 92 + n, 58, 15, L.again); ctx.globalAlpha = 1;
+}
+
+// ---------- text ----------
+const TXT = {
+  en: { title: "Decorate", title2: "the Tree", go: "PLAY", how: "Drag things onto the tree,|or tap one, then tap the tree!", lightsHow: "Tap the tree to hang the lights.|Pick another item to finish.", starHow: "The star goes on top!", menu: "Menu", again: "New tree", save: "Save picture", merry: "Merry Christmas! 🎄", lab: "decorations", most: "Most decorations", newMost: "Your best tree yet!", remove: "Tap a decoration to take it off", saved: "Picture saved!", keep: "Keep decorating" },
+  hi: { title: "पेड़", title2: "सजाओ", go: "खेलो", how: "चीज़ें खींचकर पेड़ पर रखो,|या चुनकर पेड़ पर टैप करो!", lightsHow: "बत्तियाँ टाँगने के लिए पेड़ पर टैप करो।|ख़त्म करने के लिए दूसरी चीज़ चुनो।", starHow: "तारा सबसे ऊपर लगेगा!", menu: "मेन्यू", again: "नया पेड़", save: "तस्वीर सहेजो", merry: "मेरी क्रिसमस! 🎄", lab: "सजावटें", most: "सबसे ज़्यादा सजावट", newMost: "अब तक का सबसे सुंदर पेड़!", remove: "हटाने के लिए सजावट पर टैप करो", saved: "तस्वीर सहेज ली!", keep: "और सजाओ" }
+};
+let L = TXT.en;
+
+// ---------- the tree and the tray ---------- decorations are kept in tree units (u across, v down, 1 = tree height), so they stay put on any screen
+const ORN = ["#ff4b5c", "#3f8fff", "#ffcf2e", "#b06bff", "#2fc46f", "#ff8a2e"], BULB = ["#ff5c7a", "#ffd23f", "#5cc8ff", "#8dff8a", "#ffa04d"];
+const TRAY = ["o0", "o1", "o2", "o3", "o4", "o5", "cane", "bell", "ginger", "lights", "star"];
+let TX = 0, TY = 30, TH = 100, trayY = 180, trayRows = 1, slotW = 14, PX = 0, PY = 0, PW = 90, PH = 100;
+D.tree = []; D.best = 0;
+function layout() {
+  const wide = VW > 150; trayRows = wide ? 1 : 2; const per = Math.ceil(TRAY.length / trayRows); slotW = Math.min(wide ? 19 : 17, (VW - 6) / per); const th = trayRows * slotW + 4;
+  trayY = VH - th - 3; TY = 26; TH = Math.min(trayY - TY - 16, VW * 1.08); TX = 0;
+  if (state === "done" && !panelOff) { PW = Math.min(92, VW - 8); PH = SDK ? 88 : 104; if (VW > 190) { PX = VW / 2 - PW / 2 - 8; PY = (VH - PH) / 2; const left = PX - PW / 2 + VW / 2 - 6; TY = 24; TH = Math.min(VH - 24 - 26, left * 1.05); TX = -VW / 2 + left / 2 + 3; } else { PX = 0; PY = VH - PH - 6; TY = 22; TH = Math.min(PY - 22 - 22, VW * 1.08); TX = 0; } trayY = TY + TH * 1.0 + 16; }
+}
+const halfW = (v) => TH * 0.44 * clamp((v - 0.02) / 0.84, 0, 1);    // half the tree's width at height v
+const onTree = (u, v) => v > 0.06 && v < 0.88 && Math.abs(u) * TH < halfW(v) + TH * 0.02;
+const toTree = (x, y) => [(x - TX) / TH, (y - TY) / TH], fromTree = (u, v) => [TX + u * TH, TY + v * TH];
+function traySlot(i) { const per = Math.ceil(TRAY.length / trayRows), r = Math.floor(i / per), c = i % per, inRow = r < trayRows - 1 ? per : TRAY.length - per * (trayRows - 1); return [(c - (inRow - 1) / 2) * slotW, trayY + 2 + (r + 0.5) * slotW]; }
+
+// ---------- game state ----------
+let sel = null, drag = null, lights = null, kcur = 0, aim = null, useKeys = false, snow = [], musicT = 0, note = 0, doneT = 0, newMost = false, panelOff = false, toast = 0, touchAt = null;
+function place(k, u, v) {
+  if (k === "star") { u = 0; v = 0.015; D.tree = D.tree.filter((q) => q.k !== "star"); } else if (!onTree(u, v)) { tone(260, 0.1, "sine", 0.07, 200); return false; }
+  D.tree.push({ k, u: Math.round(u * 1000) / 1000, v: Math.round(v * 1000) / 1000, r: Math.round(Math.random() * 100) / 100 }); const [x, y] = fromTree(u, v);
+  if (k === "star") { burst(x, y, ["#ffe14d", "#fff6c0", "#ffffff"], 30, 34, 8); tune([784, 988, 1175, 1568, 1319, 1568], 0.11, 0.5, 0.12); setTimeout(() => { if (state === "play") finish(); }, 900); }
+  else { burst(x, y, k[0] === "o" ? [ORN[+k[1]], "#fff"] : ["#ffe14d", "#fff"], 10, 18, 4); tone(880 + Math.random() * 300, 0.25, "sine", 0.09); tone(1760, 0.12, "sine", 0.03, 0, 0.04); }
+  save(); return true;
+}
+function endLights() { if (lights) { if (lights.p.length < 2) D.tree = D.tree.filter((q) => q !== lights); lights = null; save(); } }
+function choose(k) { if (sel === k) { if (k === "lights") endLights(); sel = null; tone(500, 0.06, "sine", 0.07); return; } endLights(); sel = k; tone(700, 0.07, "triangle", 0.09, 900); }
+function addLight(u, v) {
+  if (!onTree(u, v)) { tone(260, 0.1, "sine", 0.07, 200); return; }
+  if (!lights) { lights = { k: "lights", p: [] }; D.tree.push(lights); } lights.p.push([Math.round(u * 1000) / 1000, Math.round(v * 1000) / 1000]); const [x, y] = fromTree(u, v);
+  burst(x, y, BULB, 6, 12); tone(1046 + lights.p.length * 60, 0.18, "sine", 0.07); save();
+}
+function hitItem(x, y) {                                              // the decoration under the finger, top-most first
+  for (let i = D.tree.length - 1; i >= 0; i--) { const q = D.tree[i]; if (q === lights) continue;
+    if (q.k === "lights") { for (let j = 0; j + 1 < q.p.length; j++) { const [a, b] = fromTree(...q.p[j]), [c, d] = fromTree(...q.p[j + 1]); for (let s = 0; s <= 8; s++) { const t = s / 8, px = a + (c - a) * t, py = b + (d - b) * t + Math.sin(Math.PI * t) * Math.hypot(c - a, d - b) * 0.18; if (Math.hypot(x - px, y - py) < 3.2) return i; } } continue; }
+    const [px, py] = fromTree(q.u, q.v); if (Math.hypot(x - px, y - py) < Math.max(4, TH * (q.k === "star" ? 0.07 : 0.045))) return i; }
+  return -1;
+}
+function removeAt(i) { const q = D.tree[i], [x, y] = q.k === "lights" ? fromTree(...q.p[0]) : fromTree(q.u, q.v); D.tree.splice(i, 1); burst(x, y, ["#fff", "#cfe8ff"], 8, 14); tone(620, 0.12, "sine", 0.08, 380); noise(0.06, 2400, 0.03); save(); }
+function finish() { endLights(); sel = null; const n = D.tree.length; newMost = n > D.best; if (newMost) D.best = n; go("done"); doneT = 0; confetti(80); endRound(n); }
+function startPlay(clear) { if (clear) D.tree = []; sel = null; lights = null; drag = null; aim = null; parts = []; pops = []; go("play"); save(); tune([523, 659, 784], 0.09); }
+function savePicture() {                                              // draw once without the panel and download it as a PNG
+  if (SDK) return; try { panelOff = true; const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); draw(performance.now() / 1000); panelOff = false; const a = document.createElement("a"); a.download = "my-christmas-tree.png"; a.href = cv.toDataURL("image/png"); document.body.appendChild(a); a.click(); a.remove(); toast = 2; tune([784, 1047], 0.1, 0.2, 0.1); } catch (e) { panelOff = false; }
+}
+
+// ---------- input ----------
+function press(id) { if (id === "go") startPlay(false); else if (id === "menu") { endLights(); go("title"); } else if (id === "again") startPlay(true); else if (id === "save") savePicture(); }
+function down(x, y) {
+  useKeys = false; aim = null; if (state !== "play") return; touchAt = [x, y];
+  for (let i = 0; i < TRAY.length; i++) { const [sx, sy] = traySlot(i); if (Math.abs(x - sx) < slotW / 2 && Math.abs(y - sy) < slotW / 2) { if (TRAY[i] !== "lights") drag = { k: TRAY[i], x, y, x0: x, y0: y, moved: false }; choose(TRAY[i]); return; } }
+}
+function move(x, y) { touchAt = [x, y]; if (drag) { drag.x = x; drag.y = y; if (Math.hypot(x - drag.x0, y - drag.y0) > 3) drag.moved = true; } }
+function up() {
+  if (state !== "play") { drag = null; return; } const p = touchAt; touchAt = null; if (!p) return; const [x, y] = p;
+  if (drag) { const d = drag; drag = null; if (d.moved) { const [u, v] = toTree(x, y); if (place(d.k, u, v)) { sel = null; } } return; }
+  if (y > trayY) return; const [u, v] = toTree(x, y);
+  if (sel === "lights") { addLight(u, v); return; } const h = hitItem(x, y); if (h >= 0) { removeAt(h); return; } if (sel) place(sel, u, v); else if (onTree(u, v)) say(L.remove, 0, trayY - 8, 6, "#fff");
+}
+function key(k, on) {
+  if (!on) return; const ok = k === " " || k === "Enter"; if (state === "title") { if (ok) { startPlay(false); useKeys = true; } return; } if (state === "done") { if (ok && stT > 1) startPlay(true); return; } if (state !== "play") return;
+  useKeys = true; const n = { a: "ArrowLeft", d: "ArrowRight", w: "ArrowUp", s: "ArrowDown" }[k.toLowerCase()] || k, step = TH * 0.04;
+  if (aim) { if (n === "ArrowLeft") aim[0] -= step; if (n === "ArrowRight") aim[0] += step; if (n === "ArrowUp") aim[1] -= step; if (n === "ArrowDown") aim[1] += step; aim[1] = clamp(aim[1], TY, trayY - 4); if (ok) { const [u, v] = toTree(...aim); if (sel === "lights") addLight(u, v); else if (sel && place(sel, u, v) && sel === "star") aim = null; } return; }
+  if (n === "ArrowLeft") kcur = (kcur + TRAY.length - 1) % TRAY.length; if (n === "ArrowRight") kcur = (kcur + 1) % TRAY.length; if (ok) { choose(TRAY[kcur]); if (sel) aim = [0, TY + TH * 0.5]; }
+}
+function update(dt) {
+  if (!Array.isArray(D.tree)) D.tree = []; layout(); if (!snow.length) for (let i = 0; i < 70; i++) snow.push({ x: rnd(-1, 1), y: Math.random(), s: rnd(0.4, 1.2), v: rnd(0.04, 0.1) }); for (const f of snow) { f.y += f.v * dt; if (f.y > 1) { f.y = 0; f.x = rnd(-1, 1); } }
+  if (state === "done") doneT += dt; if (toast > 0) toast -= dt;
+  if (state === "play" || state === "done") { musicT -= dt; if (musicT <= 0) { musicT = 0.34; const M = [76, 79, 84, 79, 81, 79, 76, 0, 77, 81, 86, 81, 79, 77, 74, 0, 76, 79, 84, 88, 86, 84, 79, 0, 81, 79, 77, 74, 72, 0, 0, 0], m = M[note++ % M.length]; if (m) { const f = 440 * Math.pow(2, (m - 69) / 12); tone(f, 0.6, "sine", 0.045); tone(f * 2, 0.25, "sine", 0.012); } if (note % 8 === 1) tone(130.8 * (note % 16 === 1 ? 1 : 1.335), 0.7, "triangle", 0.03); } }
+}
+
+// ---------- drawing ----------
+function ornament(x, y, r, col, t, ph) { const a = Math.sin(t * 1.6 + ph * 6.28) * 0.12; ctx.save(); ctx.translate(x, y - r * 1.2); ctx.rotate(a); path([[0, -r * 0.3], [0, r * 0.25]], "#7a5a2a", Math.max(0.3, r * 0.12)); circ(0, r * 1.2, r, col); ctx.lineWidth = Math.max(0.5, r * 0.16); ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(0, r * 1.2, r, 0, 7); ctx.stroke(); box(-r * 0.32, r * 0.05, r * 0.64, r * 0.32, r * 0.08, "#e8c34a", INK, Math.max(0.4, r * 0.1)); circ(-r * 0.35, r * 0.85, r * 0.25, "rgba(255,255,255,.65)"); path([[-r * 0.8, r * 1.3], [r * 0.8, r * 1.3]], "rgba(255,255,255,.35)", r * 0.15); ctx.restore(); }
+function cane(x, y, s, t, ph) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.4 + ph * 6.28) * 0.1); const p = [[s * 0.35, s * 1.1], [s * 0.35, -s * 0.2]]; ctx.beginPath(); ctx.moveTo(s * 0.35, s * 1.1); ctx.lineTo(s * 0.35, -s * 0.2); ctx.arc(0, -s * 0.2, s * 0.35, 0, Math.PI, true); ctx.lineCap = "round"; ctx.lineWidth = s * 0.34; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = s * 0.22; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.setLineDash([s * 0.18, s * 0.18]); ctx.strokeStyle = "#e5303f"; ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+function bell(x, y, s, t, ph) { ctx.save(); ctx.translate(x, y - s * 0.4); ctx.rotate(Math.sin(t * 2.2 + ph * 6.28) * 0.2); ctx.beginPath(); ctx.moveTo(-s * 0.15, 0); ctx.quadraticCurveTo(-s * 0.5, s * 0.1, -s * 0.55, s * 0.85); ctx.lineTo(s * 0.55, s * 0.85); ctx.quadraticCurveTo(s * 0.5, s * 0.1, s * 0.15, 0); ctx.closePath(); ctx.fillStyle = "#ffcf2e"; ctx.fill(); ctx.lineWidth = Math.max(0.5, s * 0.08); ctx.strokeStyle = INK; ctx.stroke(); circ(0, s * 0.92, s * 0.14, "#c98a1a"); box(-s * 0.6, s * 0.78, s * 1.2, s * 0.14, s * 0.07, "#f0b020", INK, Math.max(0.4, s * 0.06)); circ(-s * 0.2, s * 0.35, s * 0.1, "rgba(255,255,255,.6)");
+  poly([[0, -s * 0.05], [-s * 0.42, -s * 0.28], [-s * 0.38, s * 0.12]], "#e5303f", INK, Math.max(0.4, s * 0.06)); poly([[0, -s * 0.05], [s * 0.42, -s * 0.28], [s * 0.38, s * 0.12]], "#e5303f", INK, Math.max(0.4, s * 0.06)); ctx.restore(); }
+function ginger(x, y, s, t, ph) { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.3 + ph * 6.28) * 0.08); const c = "#b86a32", lw = Math.max(0.5, s * 0.07); const part = (px, py, r) => { circ(px, py, r, c); ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.stroke(); };
+  part(-s * 0.32, s * 0.15, s * 0.2); part(s * 0.32, s * 0.15, s * 0.2); part(-s * 0.2, s * 0.62, s * 0.21); part(s * 0.2, s * 0.62, s * 0.21); part(0, s * 0.3, s * 0.33); part(0, -s * 0.2, s * 0.27); box(-s * 0.25, s * 0.02, s * 0.5, s * 0.6, s * 0.2, c); circ(-s * 0.09, -s * 0.23, s * 0.04, INK); circ(s * 0.09, -s * 0.23, s * 0.04, INK); arc(0, -s * 0.16, s * 0.1, 0.4, 2.7, "#fff", s * 0.05); circ(0, s * 0.2, s * 0.05, "#ff4b5c"); circ(0, s * 0.38, s * 0.05, "#2fc46f"); ctx.restore(); }
+function bigStar(x, y, s, t) { const g = 1 + Math.sin(t * 3) * 0.06; ctx.globalAlpha = 0.35 + Math.sin(t * 3) * 0.1; circ(x, y, s * 1.6 * g, "#fff3a0"); ctx.globalAlpha = 1; star(x, y, s * g, "#ffd23f", INK, Math.max(0.6, s * 0.1)); star(x - s * 0.1, y - s * 0.1, s * 0.45, "#fff3b0"); }
+function drawItem(q, t, x, y) {
+  const s = TH * 0.065; if (q.k[0] === "o") ornament(x, y, s * 0.75, ORN[+q.k[1]], t, q.r || 0); else if (q.k === "cane") cane(x, y - s * 0.4, s * 0.9, t, q.r || 0); else if (q.k === "bell") bell(x, y, s * 1.1, t, q.r || 0); else if (q.k === "ginger") ginger(x, y - s * 0.2, s * 1.2, t, q.r || 0); else if (q.k === "star") bigStar(x, y, TH * 0.09, t);
+}
+function drawLights(q, t) {
+  for (let j = 0; j + 1 < q.p.length; j++) { const [a, b] = fromTree(...q.p[j]), [c, d] = fromTree(...q.p[j + 1]), L2 = Math.hypot(c - a, d - b), sag = L2 * 0.18, pts = []; for (let s = 0; s <= 16; s++) { const u = s / 16; pts.push([a + (c - a) * u, b + (d - b) * u + Math.sin(Math.PI * u) * sag]); } path(pts, "#1f4a2a", Math.max(0.4, TH * 0.006));
+    const nb = Math.max(2, Math.round(L2 / (TH * 0.055))); for (let k = 0; k < nb; k++) { const u = (k + 0.5) / nb, px = a + (c - a) * u, py = b + (d - b) * u + Math.sin(Math.PI * u) * sag, col = BULB[(j * 7 + k) % BULB.length], tw = 0.55 + 0.45 * Math.sin(t * 4 + j * 1.7 + k * 2.3); ctx.globalAlpha = tw * 0.5; circ(px, py + TH * 0.012, TH * 0.026, col); ctx.globalAlpha = 1; oval(px, py + TH * 0.012, TH * 0.011, TH * 0.016, col); circ(px, py, TH * 0.006, "#556"); } }
+  if (q === lights && q.p.length === 1) { const [a, b] = fromTree(...q.p[0]); circ(a, b, TH * 0.012, "#ffd23f"); }
+}
+function drawRoom(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, "#7a3b2e"); g.addColorStop(0.62, "#a8553c"); g.addColorStop(0.63, "#6e3a22"); g.addColorStop(1, "#4e2a18"); ctx.fillStyle = g; ctx.fillRect(-VW / 2 - 1, -1, VW + 2, VH + 2);
+  for (let x = -VW / 2; x < VW / 2; x += 8) path([[x, 0], [x, VH * 0.62]], "rgba(0,0,0,.05)", 2.5); for (let y = VH * 0.66; y < VH; y += 6) path([[-VW / 2, y], [VW / 2, y]], "rgba(0,0,0,.12)", 0.4);
+  if (state !== "title" || VW > 150) { const wx = -VW / 2 + Math.max(6, VW * 0.08), ww = Math.min(34, VW * 0.26), wy = 24, wh = ww * 1.15; box(wx - 1.5, wy - 1.5, ww + 3, wh + 3, 2, "#f2e2c4", INK, 0.9); const sg = ctx.createLinearGradient(0, wy, 0, wy + wh); sg.addColorStop(0, "#14204a"); sg.addColorStop(1, "#3a4a8a"); box(wx, wy, ww, wh, 1, sg);
+  ctx.save(); rr(wx, wy, ww, wh, 1); ctx.clip(); for (const f of snow) circ(wx + (f.x + 1) / 2 * ww, wy + f.y * wh, f.s * 0.6, "rgba(255,255,255,.85)"); oval(wx + ww / 2, wy + wh, ww * 0.7, wh * 0.12, "#e8f2ff"); ctx.restore(); path([[wx + ww / 2, wy], [wx + ww / 2, wy + wh]], "#f2e2c4", 1.4); path([[wx, wy + wh / 2], [wx + ww, wy + wh / 2]], "#f2e2c4", 1.4);}
+  for (let i = 0; i < 9; i++) { const x = -VW / 2 + (i + 0.5) * VW / 9; circ(x, 6 + Math.sin(i * 1.1) * 1.5, 2.6, "#2f8a4a"); circ(x + 3, 7.5, 1.2, BULB[i % 5]); }
+  oval(TX, trayY - 6, TH * 0.52, TH * 0.06, "#c0392b"); oval(TX, trayY - 6, TH * 0.42, TH * 0.045, "#e05a48");
+}
+function drawTree(t) {
+  ctx.save(); ctx.translate(TX, 0); const otx = TX; TX = 0;
+  const W = TH * 0.44, base = TY + TH * 0.86; box(-TH * 0.05, base - TH * 0.02, TH * 0.1, TH * 0.09, 1, "#7a4a2a", INK, 0.8); poly([[-TH * 0.11, base + TH * 0.05], [TH * 0.11, base + TH * 0.05], [TH * 0.08, base + TH * 0.13], [-TH * 0.08, base + TH * 0.13]], "#d4463a", INK, 0.8); box(-TH * 0.12, base + TH * 0.04, TH * 0.24, TH * 0.03, 0.6, "#ffd23f", INK, 0.6);
+  const tiers = [[0.0, 0.36, 0.2], [0.18, 0.6, 0.32], [0.36, 0.86, 0.44]]; tiers.forEach(([a, b, w], i) => { const y0 = TY + a * TH, y1 = TY + b * TH, ww = w * TH; ctx.beginPath(); ctx.moveTo(0, y0); ctx.quadraticCurveTo(ww * 0.5, y0 + (y1 - y0) * 0.5, ww, y1); for (let k = 0; k < 4; k++) { const x0 = ww - (k + 0.5) * ww / 2, x1 = ww - (k + 1) * ww / 2; ctx.quadraticCurveTo(x0, y1 + TH * 0.03, x1, y1); } ctx.quadraticCurveTo(-ww * 0.5, y0 + (y1 - y0) * 0.5, 0, y0); ctx.closePath(); ctx.fillStyle = ["#2fa35a", "#279150", "#1f8046"][i]; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = INK; ctx.stroke(); });
+  for (let i = 0; i < 26; i++) { const v = 0.1 + hash(i) * 0.72, u = (hash(i + 30) - 0.5) * 2 * halfW(v) / TH * 0.85, [x, y] = fromTree(u, v); path([[x - 1.2, y], [x, y - 1], [x + 1.2, y]], "rgba(255,255,255,.12)", 0.4); }
+  const gx = TH * 0.3; [[-gx, "#3f8fff", "#ffd23f"], [gx, "#b06bff", "#9ff0b8"], [-gx * 0.55, "#ff4b5c", "#fff"]].forEach(([x, c, rb], i) => { const s = TH * (i === 2 ? 0.07 : 0.09), y = base + TH * 0.13 - s; box(x - s / 2, y, s, s, 1, c, INK, 0.7); path([[x, y], [x, y + s]], rb, s * 0.14); path([[x - s / 2, y + s * 0.45], [x + s / 2, y + s * 0.45]], rb, s * 0.14); });
+  for (const q of D.tree) if (q.k === "lights") drawLights(q, t); for (const q of D.tree) if (q.k !== "lights") drawItem(q, t, ...fromTree(q.u, q.v));
+  TX = otx; ctx.restore();
+}
+function trayIcon(k, x, y, s, t) { if (k[0] === "o") ornament(x, y + s * 0.15, s * 0.3, ORN[+k[1]], t, 0); else if (k === "cane") cane(x, y - s * 0.12, s * 0.4, t, 0); else if (k === "bell") bell(x, y - s * 0.05, s * 0.45, t, 0); else if (k === "ginger") ginger(x, y - s * 0.08, s * 0.5, t, 0); else if (k === "star") bigStar(x, y, s * 0.32, t); else { for (let i = 0; i < 4; i++) { const px = x - s * 0.33 + i * s * 0.22, py = y - s * 0.1 + Math.sin(i * 1.4) * s * 0.12; circ(px, py, s * 0.08, BULB[i]); } path([[x - s * 0.4, y - s * 0.15], [x - s * 0.1, y - s * 0.02], [x + s * 0.2, y - s * 0.1], [x + s * 0.4, y]], "#1f4a2a", 0.5); } }
+function drawTray(t) {
+  const per = Math.ceil(TRAY.length / trayRows), w = per * slotW + 4; box(-w / 2, trayY, w, trayRows * slotW + 4, 4, "#fff4dc", INK, 1);
+  TRAY.forEach((k, i) => { const [x, y] = traySlot(i), on = sel === k, cu = useKeys && kcur === i; box(x - slotW / 2 + 1, y - slotW / 2 + 1, slotW - 2, slotW - 2, 3, on ? "#ffe680" : "#ffffff", cu ? "#ff8a3d" : "rgba(0,0,0,.15)", cu ? 1 : 0.4); if (!(drag && drag.k === k && drag.moved)) trayIcon(k, x, y + (on ? Math.sin(t * 6) * 0.6 : 0), slotW, t); else { ctx.globalAlpha = 0.3; trayIcon(k, x, y, slotW, t); ctx.globalAlpha = 1; } });
+}
+function drawHud(t) { button("menu", -VW / 2 + 11, 13, 15, 12, "☰", "#fff"); txt(`🎄 ${D.tree.length}`, 0, 13, 9, "#fff", "center", 40, INK);
+  const hint = sel === "lights" ? L.lightsHow : sel === "star" ? L.starHow : D.tree.length < 1 ? L.how : null; if (hint) { const p = hint.split("|"), y0 = trayY - (p.length > 1 && VW < 150 ? 15 : 8); if (VW < 150) p.forEach((q, i) => txt(q, 0, y0 + i * 6.6, 5.6, "#fff", "center", VW - 6, INK)); else txt(p.join(" "), 0, trayY - 7, 5.6, "#fff", "center", VW - 6, INK); }
+  if (aim) { ctx.globalAlpha = 0.6 + Math.sin(t * 6) * 0.3; arc(aim[0], aim[1], 3, 0, 7, "#ffe14d", 0.9); ctx.globalAlpha = 1; } }
+function drawSnowAll() { for (const f of snow) circ(f.x * VW / 2, f.y * VH, f.s, "rgba(255,255,255,.8)"); }
+function donePanel(t) {
+  ctx.fillStyle = "rgba(20,16,60,.25)"; ctx.fillRect(-VW / 2, 0, VW, VH); drawSnowAll(); const k = Math.min(1, stT * 4), w = PW, h = PH, y = PY + (1 - k) * (1 - k) * 40; ctx.save(); ctx.translate(PX, 0);
+  box(-w / 2, y + 1.5, w, h, 7, INK); box(-w / 2, y, w, h, 7, "#fffaf0", INK, 1.2); txt(L.merry, 0, y + 13, 9.5, "#c8202f", "center", w - 8); txt(String(D.tree.length), 0, y + 32, 22, INK, "center", w * 0.6); txt(L.lab, 0, y + 46, 6.5, INK, "center", w - 10);
+  txt(newMost ? `⭐ ${L.newMost} ⭐` : `${L.most}: ${D.best}`, 0, y + 56, 6, "#2a7a52", "center", w - 10); ctx.globalAlpha = Math.min(1, 0.35 + stT * 0.6);
+  let by = y + 70; if (!SDK) { button("save", 0, by, w - 20, 13, `📷 ${L.save}`, "#9fd8ff"); by += 16; } const bw = (w - 22) / 2; button("again", -bw / 2 - 1, by, bw, 13, L.again, "#ffd23f"); button("menu", bw / 2 + 1, by, bw, 13, L.menu, "#fff"); ctx.globalAlpha = 1;
+  if (toast > 0) txt(L.saved, 0, y - 6, 7, "#fff", "center", w, INK); ctx.restore();
+}
+function drawTitle(t) {
+  const w = VW > 150, hi = L === TXT.hi, q = VH * 0.1; if (w) txt(`${L.title} ${L.title2}`, 0, q, 19, "#ffe14d", "center", VW - 10, INK); else { txt(L.title, 0, q, 21, "#ffe14d", "center", VW - 8, INK); txt(L.title2, 0, q + (hi ? 23 : 20), 19, "#fff", "center", VW - 8, INK); }
+  const b = VH * (w ? 0.8 : 0.8), oy = TY, oh = TH, ot = trayY; TH = Math.min(b - 14 - q - (w ? 16 : 38), VW * 0.9); TY = b - 12 - TH * 1.0; trayY = b; if (!D.tree.length) { const keep = D.tree; D.tree = [{ k: "o0", u: -0.12, v: 0.5, r: 0.1 }, { k: "o2", u: 0.15, v: 0.66, r: 0.5 }, { k: "bell", u: 0.05, v: 0.35, r: 0.3 }, { k: "cane", u: -0.22, v: 0.75, r: 0.7 }, { k: "star", u: 0, v: 0.015, r: 0 }, { k: "lights", p: [[-0.12, 0.25], [0.12, 0.3], [-0.25, 0.55], [0.3, 0.6]] }]; drawTree(t); D.tree = keep; } else drawTree(t); TY = oy; TH = oh; trayY = ot;
+  const p = 1 + Math.sin(t * 4) * 0.03; button("go", 0, b, 60 * p, 17 * p, L.go);
+}
+function draw(t) {
+  layout(); drawRoom(t); if (state === "title") { drawSnowAll(); drawTitle(t); drawParts(); return; }
+  drawTree(t); if (state === "play" && !panelOff) { drawTray(t); drawHud(t); if (drag && drag.moved) { const q = { k: drag.k, r: 0 }; drawItem(q, t, drag.x, drag.y); } }
+  drawParts(); drawPops(); if (state === "done" && !panelOff) donePanel(t); if (panelOff) { drawSnowAll(); txt(L.merry, 0, 14, 11, "#ffe14d", "center", VW - 10, INK); }
+}
+
+
+// ---------- input ----------
+const at = (e) => [e.clientX / U - VW / 2, e.clientY / U];
+cv.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); ac(); if (paused || !loaded) return;
+  const [x, y] = at(e), b = btns.find((b) => Math.abs(x - b.x) < b.w / 2 + 2 && Math.abs(y - b.y) < b.h / 2 + 2);
+  if (b) { if (state !== "done" || stT > 0.7) { tone(700, 0.06, "sine", 0.08); press(b.id); } return; }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  down(x, y, e);
+});
+cv.addEventListener("pointermove", (e) => { if (!paused && loaded) { const [x, y] = at(e); move(x, y, e); } });
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (loaded) up(e); });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => {
+  if (paused || !loaded || !/^( |Enter|Arrow.*|[wasd])$/i.test(e.key)) return;
+  e.preventDefault(); ac(); if (!e.repeat) key(e.key, true);
+});
+addEventListener("keyup", (e) => { if (loaded) key(e.key, false); });
+
+// ---------- loop ----------
+let last = performance.now(), first = true, firstDone;
+const firstFrame = new Promise((r) => { firstDone = r; });
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (W < 2 || H < 2) { last = now; return; }
+  const dt = clamp((now - last) / 1000, 0, 0.05), t = now / 1000; last = now;
+  if (!paused) {
+    stT += dt; update(dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sq) p.vy += 30 * dt; p.life -= dt * 1.1; }
+    parts = parts.filter((p) => p.life > 0);
+    for (const p of pops) p.t += dt;
+    pops = pops.filter((p) => p.t < 1.3);
+  }
+  const k = DPR * U; ctx.setTransform(k, 0, 0, k, k * VW / 2, 0); btns = [];
+  draw(t);
+  if (paused) { ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(-VW / 2, 0, VW, VH); txt("II", 0, VH / 2, 20, "#fff"); }
+  if (first) { first = false; if (SDK) { try { SDK.game.firstFrameReady(); } catch (e) {} } firstDone(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); addEventListener("resize", resize);
+  const pause = () => { if (!paused) { paused = true; save(); } }, resume = () => { paused = false; };
+  if (SDK) {
+    try { audioOn = SDK.system.isAudioEnabled(); SDK.system.onAudioEnabledChange((on) => { audioOn = on; }); } catch (e) {}
+    try { SDK.system.onPause(pause); SDK.system.onResume(resume); } catch (e) {}
+    try { const lang = await SDK.system.getLanguage(); L = /^(hi|mr)/i.test(lang) ? TXT.hi : TXT.en; } catch (e) {}
+  } else {
+    const q = /[?&]lang=(\w+)/.exec(location.search);
+    L = /^(hi|mr)/i.test(q ? q[1] : navigator.language || "") ? TXT.hi : TXT.en;
+    document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+  }
+  requestAnimationFrame(frame);
+  const d = await store.load(); if (d && typeof d === "object") D = Object.assign(D, d);
+  loaded = true;
+  await firstFrame;
+  if (SDK) { try { SDK.game.gameReady(); } catch (e) {} }
+})();
+})();
+</script>
+</body>
+</html>

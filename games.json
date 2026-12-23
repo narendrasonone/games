@@ -374,6 +374,61 @@
     "emoji": "🔎"
   },
   {
+    "slug": "bolt-sort",
+    "title": "Bolt Sort",
+    "title_hi": "बोल्ट सॉर्ट",
+    "desc": "Move coloured nuts between bolts until each bolt holds one colour.",
+    "desc_hi": "रंगीन नट एक बोल्ट से दूसरे पर रखो, जब तक हर बोल्ट पर एक ही रंग न हो।",
+    "category": "Puzzle",
+    "tags": ["kids", "family"],
+    "color": "#5b7aa0",
+    "emoji": "🔩"
+  },
+  {
+    "slug": "arrow-out",
+    "title": "Arrow Out",
+    "title_hi": "तीर निकालो",
+    "desc": "Tap arrows to slide them off the board, in the right order.",
+    "desc_hi": "तीर टैप करो और सही क्रम में उन्हें बोर्ड से बाहर खिसकाओ।",
+    "category": "Puzzle",
+    "tags": ["kids", "family"],
+    "color": "#2f6fb0",
+    "emoji": "➡️"
+  },
+  {
+    "slug": "matchstick-maths",
+    "title": "Matchstick Maths",
+    "title_hi": "माचिस गणित",
+    "desc": "Move just one matchstick to make the sum true.",
+    "desc_hi": "सिर्फ़ एक तीली हटाकर जोड़ को सही बनाओ।",
+    "category": "Puzzle",
+    "tags": ["kids", "family"],
+    "color": "#7a3a6a",
+    "emoji": "🔥"
+  },
+  {
+    "slug": "diya-switch",
+    "title": "Diya Switch",
+    "title_hi": "दीया स्विच",
+    "desc": "Tap a diya to flip it and its neighbours. Light them all!",
+    "desc_hi": "दीया टैप करो, वह और पास वाले बदलेंगे। सब जलाओ!",
+    "category": "Puzzle",
+    "tags": ["kids", "india"],
+    "color": "#2e1d66",
+    "emoji": "🪔"
+  },
+  {
+    "slug": "godown-push",
+    "title": "Godown Push",
+    "title_hi": "गोदाम धक्का",
+    "desc": "Push the rice sacks onto their marks in the storeroom.",
+    "desc_hi": "गोदाम में चावल की बोरियाँ धकेलकर निशान पर पहुँचाओ।",
+    "category": "Puzzle",
+    "tags": ["kids", "india"],
+    "color": "#9a6a3a",
+    "emoji": "📦"
+  },
+  {
     "slug": "ludo",
     "title": "Ludo",
     "title_hi": "लूडो",
@@ -1018,9 +1073,20 @@
     "desc": "Fly the sleigh and drop gifts down the chimneys!",
     "desc_hi": "स्लेज उड़ाओ और चिमनी में तोहफ़े गिराओ!",
     "category": "Festival",
-    "tags": ["kids", "kids"],
+    "tags": ["kids", "festival", "christmas"],
     "color": "#d81e3a",
     "emoji": "🎁"
+  },
+  {
+    "slug": "decorate-the-tree",
+    "title": "Decorate the Tree",
+    "title_hi": "पेड़ सजाओ",
+    "desc": "Hang ornaments, bells and twinkling lights, then top the tree with a star.",
+    "desc_hi": "गेंदें, घंटियाँ और चमकती बत्तियाँ लगाओ, फिर सबसे ऊपर तारा सजाओ।",
+    "category": "Kids",
+    "tags": ["kids", "festival", "christmas"],
+    "color": "#2f8a4a",
+    "emoji": "🎄"
   },
   {
     "slug": "eid-lanterns",
