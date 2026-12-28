@@ -1089,6 +1089,17 @@
     "emoji": "🎄"
   },
   {
+    "slug": "block-builder",
+    "title": "Block Builder",
+    "title_hi": "ब्लॉक बिल्डर",
+    "desc": "Dig blocks, find gems and build houses, bridges and towers in your own little world.",
+    "desc_hi": "ब्लॉक खोदो, रत्न ढूँढो और अपनी छोटी-सी दुनिया में घर, पुल और मीनारें बनाओ।",
+    "category": "Kids",
+    "tags": ["kids", "family"],
+    "color": "#4c9bff",
+    "emoji": "🧱"
+  },
+  {
     "slug": "eid-lanterns",
     "title": "Eid Lanterns",
     "title_hi": "ईद लालटेन",

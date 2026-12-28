@@ -1,4 +1,4 @@
-# Game backlog – 96 new games for AnAlaska Play
+# Game backlog – 97 new games for AnAlaska Play
 
 Every game follows CLAUDE.md (single self-contained file, Playables SDK hooks,
 English + Hindi, kid-safe, positive endings, tested with Playwright).
@@ -93,7 +93,7 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 55 | drift-kart | Drift Kart | ड्रिफ़्ट कार्ट | Top-down kart track vs 3 computer karts, hold to drift. Score = position. | DONE |
 | 56 | traffic-crossing | Traffic Junction | ट्रैफ़िक पार | Tap cars to stop/go at a busy crossroad without jams. Score = cars through. | DONE |
 
-## Kids & Learning (12)
+## Kids & Learning (13)
 
 | # | Slug | Title | हिंदी | How it plays · score | Status |
 |---|---|---|---|---|---|
@@ -109,6 +109,7 @@ Names are generic on purpose – do NOT use trademarked game names, characters o
 | 66 | shadow-guess | Guess the Shadow | परछाई पहचानो | A shadow appears; tap the animal or object that made it. Score = correct. | DONE |
 | 67 | kids-piano | Kids Piano | बच्चों का पियानो | Colourful piano with animal keys; follow-the-lights songs (public-domain tunes only). Score = songs played. | DONE |
 | 68 | puppy-care | Puppy Care | पिल्ले की देखभाल | Feed, bathe and play with a cute puppy; it grows over days. Score = happiness. | DONE |
+| 97 | block-builder | Block Builder | ब्लॉक बिल्डर | Side-on block world: dig soil, stone and gems, build with bricks, planks, windows, doors and lamps; 8 building tasks, day and night, world is saved. Score = blocks placed + 20 per task. | DONE |
 
 ## Idle & Simulation (10)
 
